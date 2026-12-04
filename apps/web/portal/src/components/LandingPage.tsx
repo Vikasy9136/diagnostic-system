@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react';
 import { LABSETU_THEME, ROLE_LABELS, UserRole } from '@diagnostic/shared';
 import { LabSetuLogo } from '@diagnostic/shared/web/LabSetuLogo';
 import { ADMIN_LOGIN_EMAIL } from '../firebase';
@@ -55,12 +56,86 @@ const WEB_ROLE_CARDS: {
 ];
 
 export function LandingPage({ onGoToLogin, onGoToPrivacy, onGoToTerms }: LandingPageProps) {
+  const [portalsDropdownOpen, setPortalsDropdownOpen] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [mobilePortalsOpen, setMobilePortalsOpen] = useState(false);
+  const [activeNavSection, setActiveNavSection] = useState<'roles' | 'workflow' | 'security'>('roles');
+  const closeTimerRef = useRef<number | null>(null);
+  const dropdownRef = useRef<HTMLDivElement | null>(null);
+
+  const openPortalsDropdown = () => {
+    if (closeTimerRef.current !== null) {
+      window.clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
+    }
+    setPortalsDropdownOpen(true);
+  };
+
+  const scheduleClosePortalsDropdown = () => {
+    if (closeTimerRef.current !== null) {
+      window.clearTimeout(closeTimerRef.current);
+    }
+    closeTimerRef.current = window.setTimeout(() => {
+      setPortalsDropdownOpen(false);
+    }, 120);
+  };
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setPortalsDropdownOpen(false);
+        setMobileMenuOpen(false);
+      }
+    };
+    const onPointerDown = (e: MouseEvent) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
+        setPortalsDropdownOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    document.addEventListener('mousedown', onPointerDown);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      document.removeEventListener('mousedown', onPointerDown);
+      if (closeTimerRef.current !== null) {
+        window.clearTimeout(closeTimerRef.current);
+      }
+    };
+  }, []);
+
+  const navigateSection = (sectionId: 'roles' | 'workflow' | 'security') => {
+    setActiveNavSection(sectionId);
+    setPortalsDropdownOpen(false);
+    setMobileMenuOpen(false);
+    const el = document.getElementById(sectionId);
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth' });
+      window.history.replaceState(null, '', `/#${sectionId}`);
+    }
+  };
+
   return (
     <div className="landing-root">
       {/* Sticky Navigation */}
-      <nav className="landing-nav">
+      <nav className="landing-nav" aria-label="Main navigation">
         <div className="landing-nav-inner">
-          <div className="landing-brand" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}>
+          <div
+            className="landing-brand"
+            role="button"
+            tabIndex={0}
+            onClick={() => {
+              setMobileMenuOpen(false);
+              setPortalsDropdownOpen(false);
+              window.history.replaceState(null, '', '/');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }
+            }}
+          >
             <LabSetuLogo variant="full" width={42} height={42} alt="LabSetu" />
             <div>
               <div style={{ fontSize: '1.25rem', fontWeight: 800, color: '#0F172A', lineHeight: 1.1 }}>
@@ -73,12 +148,106 @@ export function LandingPage({ onGoToLogin, onGoToPrivacy, onGoToTerms }: Landing
           </div>
 
           <div className="landing-nav-links">
-            <a href="#roles" className="landing-nav-link">Partner Portals</a>
-            <a href="#workflow" className="landing-nav-link">How It Works</a>
-            <a href="#security" className="landing-nav-link">Account Security</a>
+            <div
+              ref={dropdownRef}
+              className="landing-nav-dropdown-wrap"
+              onMouseEnter={openPortalsDropdown}
+              onMouseLeave={scheduleClosePortalsDropdown}
+            >
+              <button
+                type="button"
+                className={`landing-nav-link${activeNavSection === 'roles' ? ' active' : ''}`}
+                aria-expanded={portalsDropdownOpen}
+                aria-haspopup="menu"
+                onClick={() => setPortalsDropdownOpen((prev) => !prev)}
+              >
+                Partner Portals <span style={{ fontSize: '0.72rem' }}>▾</span>
+              </button>
+              <div
+                role="menu"
+                className={`landing-nav-dropdown-panel${portalsDropdownOpen ? ' open' : ''}`}
+                onMouseEnter={openPortalsDropdown}
+                onMouseLeave={scheduleClosePortalsDropdown}
+              >
+                <div className="landing-nav-dropdown-card">
+                  <a
+                    role="menuitem"
+                    href={`/login?role=${UserRole.SMALL_LAB}`}
+                    className="landing-dropdown-item"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      setPortalsDropdownOpen(false);
+                      onGoToLogin(UserRole.SMALL_LAB);
+                    }}
+                  >
+                    <span className="landing-dropdown-item-title">🏥 Collection Center / Small Lab</span>
+                    <span className="landing-dropdown-item-sub">Book pickups, track tubes &amp; download reports</span>
+                  </a>
+                  <a
+                    role="menuitem"
+                    href={`/login?role=${UserRole.LARGE_LAB}`}
+                    className="landing-dropdown-item"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      setPortalsDropdownOpen(false);
+                      onGoToLogin(UserRole.LARGE_LAB);
+                    }}
+                  >
+                    <span className="landing-dropdown-item-title">🔬 Reference Testing Lab</span>
+                    <span className="landing-dropdown-item-sub">Verify handovers, upload reports &amp; payouts</span>
+                  </a>
+                  <a
+                    role="menuitem"
+                    href={`/login?role=${UserRole.ADMIN}`}
+                    className="landing-dropdown-item"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      setPortalsDropdownOpen(false);
+                      onGoToLogin(UserRole.ADMIN);
+                    }}
+                  >
+                    <span className="landing-dropdown-item-title">🛡️ Admin Operations Console</span>
+                    <span className="landing-dropdown-item-sub">Manage labs, phlebotomists &amp; settlements</span>
+                  </a>
+                  <a
+                    role="menuitem"
+                    href="#roles"
+                    className="landing-dropdown-item"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      navigateSection('roles');
+                    }}
+                  >
+                    <span className="landing-dropdown-item-title">📱 Field Phlebotomist App</span>
+                    <span className="landing-dropdown-item-sub">Android app for sample pickup &amp; handover OTP</span>
+                  </a>
+                </div>
+              </div>
+            </div>
+
+            <a
+              href="#workflow"
+              className={`landing-nav-link${activeNavSection === 'workflow' ? ' active' : ''}`}
+              onClick={(e) => {
+                e.preventDefault();
+                navigateSection('workflow');
+              }}
+            >
+              How It Works
+            </a>
+            <a
+              href="#security"
+              className={`landing-nav-link${activeNavSection === 'security' ? ' active' : ''}`}
+              onClick={(e) => {
+                e.preventDefault();
+                navigateSection('security');
+              }}
+            >
+              Account Security
+            </a>
           </div>
 
-          <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
+          <div className="landing-nav-actions">
             <button
               type="button"
               className="btn-secondary"
@@ -90,6 +259,143 @@ export function LandingPage({ onGoToLogin, onGoToPrivacy, onGoToTerms }: Landing
               type="button"
               className="btn-primary"
               onClick={() => onGoToLogin(UserRole.SMALL_LAB)}
+            >
+              Partner Login →
+            </button>
+          </div>
+
+          <button
+            type="button"
+            className="landing-mobile-toggle"
+            aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+            aria-expanded={mobileMenuOpen}
+            onClick={() => setMobileMenuOpen((prev) => !prev)}
+          >
+            {mobileMenuOpen ? '✕' : '☰'}
+          </button>
+        </div>
+
+        {/* Responsive Mobile Drawer */}
+        <div className={`landing-mobile-drawer${mobileMenuOpen ? ' open' : ''}`}>
+          <button
+            type="button"
+            className="landing-mobile-link"
+            aria-expanded={mobilePortalsOpen}
+            onClick={() => setMobilePortalsOpen((prev) => !prev)}
+          >
+            <span>Partner Portals</span>
+            <span>{mobilePortalsOpen ? '▴' : '▾'}</span>
+          </button>
+          {mobilePortalsOpen && (
+            <div className="landing-mobile-submenu">
+              <a
+                href={`/login?role=${UserRole.SMALL_LAB}`}
+                className="landing-mobile-link"
+                onClick={(e) => {
+                  e.preventDefault();
+                  setMobileMenuOpen(false);
+                  onGoToLogin(UserRole.SMALL_LAB);
+                }}
+              >
+                🏥 Collection Center / Small Lab
+              </a>
+              <a
+                href={`/login?role=${UserRole.LARGE_LAB}`}
+                className="landing-mobile-link"
+                onClick={(e) => {
+                  e.preventDefault();
+                  setMobileMenuOpen(false);
+                  onGoToLogin(UserRole.LARGE_LAB);
+                }}
+              >
+                🔬 Reference Testing Lab
+              </a>
+              <a
+                href={`/login?role=${UserRole.ADMIN}`}
+                className="landing-mobile-link"
+                onClick={(e) => {
+                  e.preventDefault();
+                  setMobileMenuOpen(false);
+                  onGoToLogin(UserRole.ADMIN);
+                }}
+              >
+                🛡️ Admin Operations Console
+              </a>
+              <a
+                href="#roles"
+                className="landing-mobile-link"
+                onClick={(e) => {
+                  e.preventDefault();
+                  navigateSection('roles');
+                }}
+              >
+                📱 Field Phlebotomist App
+              </a>
+            </div>
+          )}
+
+          <a
+            href="#workflow"
+            className="landing-mobile-link"
+            onClick={(e) => {
+              e.preventDefault();
+              navigateSection('workflow');
+            }}
+          >
+            How It Works
+          </a>
+          <a
+            href="#security"
+            className="landing-mobile-link"
+            onClick={(e) => {
+              e.preventDefault();
+              navigateSection('security');
+            }}
+          >
+            Account Security
+          </a>
+          <a
+            href="/privacy"
+            className="landing-mobile-link"
+            onClick={(e) => {
+              e.preventDefault();
+              setMobileMenuOpen(false);
+              onGoToPrivacy?.();
+            }}
+          >
+            Privacy Policy
+          </a>
+          <a
+            href="/terms"
+            className="landing-mobile-link"
+            onClick={(e) => {
+              e.preventDefault();
+              setMobileMenuOpen(false);
+              onGoToTerms?.();
+            }}
+          >
+            Terms &amp; Conditions
+          </a>
+          <div style={{ display: 'flex', gap: '8px', marginTop: '4px' }}>
+            <button
+              type="button"
+              className="btn-secondary"
+              style={{ flex: 1 }}
+              onClick={() => {
+                setMobileMenuOpen(false);
+                onGoToLogin(UserRole.ADMIN);
+              }}
+            >
+              Admin Sign In
+            </button>
+            <button
+              type="button"
+              className="btn-primary"
+              style={{ flex: 1 }}
+              onClick={() => {
+                setMobileMenuOpen(false);
+                onGoToLogin(UserRole.SMALL_LAB);
+              }}
             >
               Partner Login →
             </button>
@@ -450,21 +756,27 @@ export function LandingPage({ onGoToLogin, onGoToPrivacy, onGoToTerms }: Landing
               Security
             </a>
             <span style={{ color: '#CBD5E1' }}>•</span>
-            <button
-              type="button"
-              onClick={onGoToPrivacy}
-              style={{ background: 'none', border: 'none', padding: 0, color: '#0D9488', fontWeight: 700, cursor: 'pointer', fontSize: '0.84rem' }}
+            <a
+              href="/privacy"
+              onClick={(e) => {
+                e.preventDefault();
+                onGoToPrivacy?.();
+              }}
+              style={{ color: '#0D9488', fontWeight: 700, textDecoration: 'none', fontSize: '0.84rem' }}
             >
               Privacy Policy
-            </button>
+            </a>
             <span style={{ color: '#CBD5E1' }}>•</span>
-            <button
-              type="button"
-              onClick={onGoToTerms}
-              style={{ background: 'none', border: 'none', padding: 0, color: '#0D9488', fontWeight: 700, cursor: 'pointer', fontSize: '0.84rem' }}
+            <a
+              href="/terms"
+              onClick={(e) => {
+                e.preventDefault();
+                onGoToTerms?.();
+              }}
+              style={{ color: '#0D9488', fontWeight: 700, textDecoration: 'none', fontSize: '0.84rem' }}
             >
               Terms &amp; Conditions
-            </button>
+            </a>
           </div>
           <div>
             © {new Date().getFullYear()} {LABSETU_THEME.brand.name} Diagnostics Network • Connected Sample Pickup &amp; Lab Reporting • All Rights Reserved
