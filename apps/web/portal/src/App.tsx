@@ -4,6 +4,11 @@ import { useSeasonalFavicon } from '@diagnostic/shared/web/useSeasonalFavicon';
 import { signOut } from 'firebase/auth';
 import { ADMIN_LOGIN_EMAIL, auth, db } from './firebase';
 import { LandingPage } from './components/LandingPage';
+import {
+  HowItWorksPage,
+  PartnerPortalsPage,
+  SecurityPage,
+} from './components/PublicFeaturePages';
 import { LoginPage, type VerifiedPortalSession } from './components/LoginPage';
 import { ForgotPasswordPage } from './components/ForgotPasswordPage';
 import { ResetPasswordPage } from './components/ResetPasswordPage';
@@ -23,6 +28,10 @@ import { LargeLabDashboard } from './dashboards/LargeLabDashboard';
 
 type RouteView =
   | 'landing'
+  | 'partner-portals'
+  | 'phlebo-app'
+  | 'how-it-works'
+  | 'security'
   | 'login'
   | 'forgot-password'
   | 'reset-password'
@@ -163,6 +172,18 @@ function parseBrowserRoute(): {
 
   if (isKnownDashboardSubRoute) {
     return { view: 'dashboard', role: resolvedRole, blockedPhleboParam, initialEmail };
+  }
+  if (path.startsWith('/partner-portals/phlebo-app')) {
+    return { view: 'phlebo-app', role: resolvedRole, blockedPhleboParam: false, initialEmail };
+  }
+  if (path.startsWith('/partner-portals')) {
+    return { view: 'partner-portals', role: resolvedRole, blockedPhleboParam: false, initialEmail };
+  }
+  if (path.startsWith('/how-it-works')) {
+    return { view: 'how-it-works', role: resolvedRole, blockedPhleboParam: false, initialEmail };
+  }
+  if (path.startsWith('/security')) {
+    return { view: 'security', role: resolvedRole, blockedPhleboParam: false, initialEmail };
   }
   if (path.startsWith('/login')) {
     return { view: 'login', role: resolvedRole, blockedPhleboParam, initialEmail };
@@ -410,10 +431,27 @@ export function App() {
 
       {routeView === 'landing' && (
         <LandingPage
+          onNavigate={(path) => navigate(path)}
           onGoToLogin={handleGoToLogin}
           onGoToPrivacy={() => navigate('/privacy')}
           onGoToTerms={() => navigate('/terms')}
         />
+      )}
+
+      {routeView === 'partner-portals' && (
+        <PartnerPortalsPage onNavigate={(path) => navigate(path)} />
+      )}
+
+      {routeView === 'phlebo-app' && (
+        <PartnerPortalsPage onNavigate={(path) => navigate(path)} focusPhlebo />
+      )}
+
+      {routeView === 'how-it-works' && (
+        <HowItWorksPage onNavigate={(path) => navigate(path)} />
+      )}
+
+      {routeView === 'security' && (
+        <SecurityPage onNavigate={(path) => navigate(path)} />
       )}
 
       {routeView === 'privacy' && (

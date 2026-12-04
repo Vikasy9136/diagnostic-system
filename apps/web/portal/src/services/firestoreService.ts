@@ -1,5 +1,6 @@
 import {
   addDoc,
+  arrayUnion,
   collection,
   deleteDoc,
   doc,
@@ -1101,12 +1102,23 @@ export function subscribeNotifications(
 ): Unsubscribe {
   const colRef = collection(db, 'notifications');
 
+  const isVisibleNotification = (item: PlatformNotification) => {
+    const raw = item as PlatformNotification & { cleared?: boolean; dismissedBy?: string[] };
+    if (raw.cleared) return false;
+    const actorKey = profile.id || profile.email;
+    if (actorKey && Array.isArray(raw.dismissedBy) && raw.dismissedBy.includes(actorKey)) {
+      return false;
+    }
+    return true;
+  };
+
   if (profile.role === UserRole.ADMIN) {
     return onSnapshot(
       colRef,
       (snap) => {
         const list = snap.docs
           .map((d) => ({ id: d.id, ...(d.data() as Omit<PlatformNotification, 'id'>) }))
+          .filter(isVisibleNotification)
           .sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''))
           .slice(0, 40);
         onData(list);
@@ -1120,6 +1132,7 @@ export function subscribeNotifications(
   const emit = () => {
     onData(
       Array.from(byId.values())
+        .filter(isVisibleNotification)
         .sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''))
         .slice(0, 30)
     );
@@ -2777,8 +2790,9 @@ export async function markAllNotificationsRead(ids: string[]): Promise<void> {
   }
 }
 
-export async function clearAllNotifications(ids: string[]): Promise<void> {
+export async function clearAllNotifications(ids: string[], actorUid?: string): Promise<void> {
   if (!ids || ids.length === 0) return;
+  const now = new Date().toISOString();
   const chunks: string[][] = [];
   for (let i = 0; i < ids.length; i += 400) {
     chunks.push(ids.slice(i, i + 400));
@@ -2786,7 +2800,13 @@ export async function clearAllNotifications(ids: string[]): Promise<void> {
   for (const chunk of chunks) {
     const batch = writeBatch(db);
     chunk.forEach((id) => {
-      batch.delete(doc(db, 'notifications', id));
+      batch.update(doc(db, 'notifications', id), {
+        read: true,
+        readAt: now,
+        cleared: true,
+        clearedAt: now,
+        ...(actorUid ? { dismissedBy: arrayUnion(actorUid) } : {}),
+      });
     });
     await batch.commit();
   }

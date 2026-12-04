@@ -1,408 +1,38 @@
-import { useEffect, useRef, useState } from 'react';
-import { LABSETU_THEME, ROLE_LABELS, UserRole } from '@diagnostic/shared';
-import { LabSetuLogo } from '@diagnostic/shared/web/LabSetuLogo';
+import { ROLE_LABELS, UserRole } from '@diagnostic/shared';
 import { ADMIN_LOGIN_EMAIL } from '../firebase';
+import { WEB_ROLE_CARDS } from './PublicFeaturePages';
+import { PublicSiteLayout } from './PublicSiteLayout';
 
 interface LandingPageProps {
+  onNavigate?: (path: string) => void;
   onGoToLogin: (role?: UserRole) => void;
   onGoToPrivacy?: () => void;
   onGoToTerms?: () => void;
 }
 
-const WEB_ROLE_CARDS: {
-  role: UserRole;
-  icon: string;
-  accentBg: string;
-  accentColor: string;
-  summary: string;
-  features: string[];
-}[] = [
-  {
-    role: UserRole.ADMIN,
-    icon: '🛡️',
-    accentBg: '#F5F3FF',
-    accentColor: '#7C3AED',
-    summary: 'Manage partner accounts, monitor sample pickups, and review billing.',
-    features: [
-      'Add and manage Collection Centers, Reference Labs & Phlebotomists',
-      'Track live sample pickups, cooling box temperatures & delivery times',
-      'Manage billing splits, partner payouts & test price lists',
-    ],
-  },
-  {
-    role: UserRole.SMALL_LAB,
-    icon: '🏥',
-    accentBg: '#EFF6FF',
-    accentColor: '#2563EB',
-    summary: 'Book sample pickups, register patients, and download verified reports.',
-    features: [
-      'Create sample pickup bookings from live test prices & partner labs',
-      'Keep a patient directory & follow every sample step live',
-      'Download doctor-verified PDF test reports anytime',
-    ],
-  },
-  {
-    role: UserRole.LARGE_LAB,
-    icon: '🔬',
-    accentBg: '#F0FDFA',
-    accentColor: '#0D9488',
-    summary: 'Check arriving samples, run lab tests, and upload patient reports.',
-    features: [
-      'Verify arriving cooler temperature (2°C–8°C) & sample condition',
-      'Manage department testing queues & publish verified PDF reports',
-      'Update partner test rates, turnaround targets & payment summaries',
-    ],
-  },
-];
-
-export function LandingPage({ onGoToLogin, onGoToPrivacy, onGoToTerms }: LandingPageProps) {
-  const [portalsDropdownOpen, setPortalsDropdownOpen] = useState(false);
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [mobilePortalsOpen, setMobilePortalsOpen] = useState(false);
-  const [activeNavSection, setActiveNavSection] = useState<'roles' | 'workflow' | 'security'>('roles');
-  const closeTimerRef = useRef<number | null>(null);
-  const dropdownRef = useRef<HTMLDivElement | null>(null);
-
-  const openPortalsDropdown = () => {
-    if (closeTimerRef.current !== null) {
-      window.clearTimeout(closeTimerRef.current);
-      closeTimerRef.current = null;
+export function LandingPage({
+  onNavigate,
+  onGoToLogin,
+}: LandingPageProps) {
+  const goTo = (path: string) => {
+    if (onNavigate) {
+      onNavigate(path);
+      return;
     }
-    setPortalsDropdownOpen(true);
+    const roleMatch = path.match(/role=([^&]+)/);
+    if (roleMatch) {
+      onGoToLogin(roleMatch[1] as UserRole);
+    }
   };
 
-  const scheduleClosePortalsDropdown = () => {
-    if (closeTimerRef.current !== null) {
-      window.clearTimeout(closeTimerRef.current);
-    }
-    closeTimerRef.current = window.setTimeout(() => {
-      setPortalsDropdownOpen(false);
-    }, 120);
-  };
-
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setPortalsDropdownOpen(false);
-        setMobileMenuOpen(false);
-      }
-    };
-    const onPointerDown = (e: MouseEvent) => {
-      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
-        setPortalsDropdownOpen(false);
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    document.addEventListener('mousedown', onPointerDown);
-    return () => {
-      window.removeEventListener('keydown', onKeyDown);
-      document.removeEventListener('mousedown', onPointerDown);
-      if (closeTimerRef.current !== null) {
-        window.clearTimeout(closeTimerRef.current);
-      }
-    };
-  }, []);
-
-  const navigateSection = (sectionId: 'roles' | 'workflow' | 'security') => {
-    setActiveNavSection(sectionId);
-    setPortalsDropdownOpen(false);
-    setMobileMenuOpen(false);
-    const el = document.getElementById(sectionId);
-    if (el) {
-      el.scrollIntoView({ behavior: 'smooth' });
-      window.history.replaceState(null, '', `/#${sectionId}`);
-    }
+  const handleSpaLink = (e: React.MouseEvent<HTMLAnchorElement>, href: string) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+    e.preventDefault();
+    goTo(href);
   };
 
   return (
-    <div className="landing-root">
-      {/* Sticky Navigation */}
-      <nav className="landing-nav" aria-label="Main navigation">
-        <div className="landing-nav-inner">
-          <div
-            className="landing-brand"
-            role="button"
-            tabIndex={0}
-            onClick={() => {
-              setMobileMenuOpen(false);
-              setPortalsDropdownOpen(false);
-              window.history.replaceState(null, '', '/');
-              window.scrollTo({ top: 0, behavior: 'smooth' });
-            }}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' || e.key === ' ') {
-                e.preventDefault();
-                window.scrollTo({ top: 0, behavior: 'smooth' });
-              }
-            }}
-          >
-            <LabSetuLogo variant="full" width={42} height={42} alt="LabSetu" />
-            <div>
-              <div style={{ fontSize: '1.25rem', fontWeight: 800, color: '#0F172A', lineHeight: 1.1 }}>
-                {LABSETU_THEME.brand.name}
-              </div>
-              <div style={{ fontSize: '0.72rem', fontWeight: 600, color: '#0D9488' }}>
-                Diagnostic Sample Pickup &amp; Lab Network
-              </div>
-            </div>
-          </div>
-
-          <div className="landing-nav-links">
-            <div
-              ref={dropdownRef}
-              className="landing-nav-dropdown-wrap"
-              onMouseEnter={openPortalsDropdown}
-              onMouseLeave={scheduleClosePortalsDropdown}
-            >
-              <button
-                type="button"
-                className={`landing-nav-link${activeNavSection === 'roles' ? ' active' : ''}`}
-                aria-expanded={portalsDropdownOpen}
-                aria-haspopup="menu"
-                onClick={() => setPortalsDropdownOpen((prev) => !prev)}
-              >
-                Partner Portals <span style={{ fontSize: '0.72rem' }}>▾</span>
-              </button>
-              <div
-                role="menu"
-                className={`landing-nav-dropdown-panel${portalsDropdownOpen ? ' open' : ''}`}
-                onMouseEnter={openPortalsDropdown}
-                onMouseLeave={scheduleClosePortalsDropdown}
-              >
-                <div className="landing-nav-dropdown-card">
-                  <a
-                    role="menuitem"
-                    href={`/login?role=${UserRole.SMALL_LAB}`}
-                    className="landing-dropdown-item"
-                    onClick={(e) => {
-                      e.preventDefault();
-                      setPortalsDropdownOpen(false);
-                      onGoToLogin(UserRole.SMALL_LAB);
-                    }}
-                  >
-                    <span className="landing-dropdown-item-title">🏥 Collection Center / Small Lab</span>
-                    <span className="landing-dropdown-item-sub">Book pickups, track tubes &amp; download reports</span>
-                  </a>
-                  <a
-                    role="menuitem"
-                    href={`/login?role=${UserRole.LARGE_LAB}`}
-                    className="landing-dropdown-item"
-                    onClick={(e) => {
-                      e.preventDefault();
-                      setPortalsDropdownOpen(false);
-                      onGoToLogin(UserRole.LARGE_LAB);
-                    }}
-                  >
-                    <span className="landing-dropdown-item-title">🔬 Reference Testing Lab</span>
-                    <span className="landing-dropdown-item-sub">Verify handovers, upload reports &amp; payouts</span>
-                  </a>
-                  <a
-                    role="menuitem"
-                    href={`/login?role=${UserRole.ADMIN}`}
-                    className="landing-dropdown-item"
-                    onClick={(e) => {
-                      e.preventDefault();
-                      setPortalsDropdownOpen(false);
-                      onGoToLogin(UserRole.ADMIN);
-                    }}
-                  >
-                    <span className="landing-dropdown-item-title">🛡️ Admin Operations Console</span>
-                    <span className="landing-dropdown-item-sub">Manage labs, phlebotomists &amp; settlements</span>
-                  </a>
-                  <a
-                    role="menuitem"
-                    href="#roles"
-                    className="landing-dropdown-item"
-                    onClick={(e) => {
-                      e.preventDefault();
-                      navigateSection('roles');
-                    }}
-                  >
-                    <span className="landing-dropdown-item-title">📱 Field Phlebotomist App</span>
-                    <span className="landing-dropdown-item-sub">Android app for sample pickup &amp; handover OTP</span>
-                  </a>
-                </div>
-              </div>
-            </div>
-
-            <a
-              href="#workflow"
-              className={`landing-nav-link${activeNavSection === 'workflow' ? ' active' : ''}`}
-              onClick={(e) => {
-                e.preventDefault();
-                navigateSection('workflow');
-              }}
-            >
-              How It Works
-            </a>
-            <a
-              href="#security"
-              className={`landing-nav-link${activeNavSection === 'security' ? ' active' : ''}`}
-              onClick={(e) => {
-                e.preventDefault();
-                navigateSection('security');
-              }}
-            >
-              Account Security
-            </a>
-          </div>
-
-          <div className="landing-nav-actions">
-            <button
-              type="button"
-              className="btn-secondary"
-              onClick={() => onGoToLogin(UserRole.ADMIN)}
-            >
-              Admin Sign In
-            </button>
-            <button
-              type="button"
-              className="btn-primary"
-              onClick={() => onGoToLogin(UserRole.SMALL_LAB)}
-            >
-              Partner Login →
-            </button>
-          </div>
-
-          <button
-            type="button"
-            className="landing-mobile-toggle"
-            aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
-            aria-expanded={mobileMenuOpen}
-            onClick={() => setMobileMenuOpen((prev) => !prev)}
-          >
-            {mobileMenuOpen ? '✕' : '☰'}
-          </button>
-        </div>
-
-        {/* Responsive Mobile Drawer */}
-        <div className={`landing-mobile-drawer${mobileMenuOpen ? ' open' : ''}`}>
-          <button
-            type="button"
-            className="landing-mobile-link"
-            aria-expanded={mobilePortalsOpen}
-            onClick={() => setMobilePortalsOpen((prev) => !prev)}
-          >
-            <span>Partner Portals</span>
-            <span>{mobilePortalsOpen ? '▴' : '▾'}</span>
-          </button>
-          {mobilePortalsOpen && (
-            <div className="landing-mobile-submenu">
-              <a
-                href={`/login?role=${UserRole.SMALL_LAB}`}
-                className="landing-mobile-link"
-                onClick={(e) => {
-                  e.preventDefault();
-                  setMobileMenuOpen(false);
-                  onGoToLogin(UserRole.SMALL_LAB);
-                }}
-              >
-                🏥 Collection Center / Small Lab
-              </a>
-              <a
-                href={`/login?role=${UserRole.LARGE_LAB}`}
-                className="landing-mobile-link"
-                onClick={(e) => {
-                  e.preventDefault();
-                  setMobileMenuOpen(false);
-                  onGoToLogin(UserRole.LARGE_LAB);
-                }}
-              >
-                🔬 Reference Testing Lab
-              </a>
-              <a
-                href={`/login?role=${UserRole.ADMIN}`}
-                className="landing-mobile-link"
-                onClick={(e) => {
-                  e.preventDefault();
-                  setMobileMenuOpen(false);
-                  onGoToLogin(UserRole.ADMIN);
-                }}
-              >
-                🛡️ Admin Operations Console
-              </a>
-              <a
-                href="#roles"
-                className="landing-mobile-link"
-                onClick={(e) => {
-                  e.preventDefault();
-                  navigateSection('roles');
-                }}
-              >
-                📱 Field Phlebotomist App
-              </a>
-            </div>
-          )}
-
-          <a
-            href="#workflow"
-            className="landing-mobile-link"
-            onClick={(e) => {
-              e.preventDefault();
-              navigateSection('workflow');
-            }}
-          >
-            How It Works
-          </a>
-          <a
-            href="#security"
-            className="landing-mobile-link"
-            onClick={(e) => {
-              e.preventDefault();
-              navigateSection('security');
-            }}
-          >
-            Account Security
-          </a>
-          <a
-            href="/privacy"
-            className="landing-mobile-link"
-            onClick={(e) => {
-              e.preventDefault();
-              setMobileMenuOpen(false);
-              onGoToPrivacy?.();
-            }}
-          >
-            Privacy Policy
-          </a>
-          <a
-            href="/terms"
-            className="landing-mobile-link"
-            onClick={(e) => {
-              e.preventDefault();
-              setMobileMenuOpen(false);
-              onGoToTerms?.();
-            }}
-          >
-            Terms &amp; Conditions
-          </a>
-          <div style={{ display: 'flex', gap: '8px', marginTop: '4px' }}>
-            <button
-              type="button"
-              className="btn-secondary"
-              style={{ flex: 1 }}
-              onClick={() => {
-                setMobileMenuOpen(false);
-                onGoToLogin(UserRole.ADMIN);
-              }}
-            >
-              Admin Sign In
-            </button>
-            <button
-              type="button"
-              className="btn-primary"
-              style={{ flex: 1 }}
-              onClick={() => {
-                setMobileMenuOpen(false);
-                onGoToLogin(UserRole.SMALL_LAB);
-              }}
-            >
-              Partner Login →
-            </button>
-          </div>
-        </div>
-      </nav>
-
+    <PublicSiteLayout activePath="/" onNavigate={goTo}>
       {/* Hero Section */}
       <header className="landing-hero">
         <div className="landing-hero-inner">
@@ -422,17 +52,19 @@ export function LandingPage({ onGoToLogin, onGoToPrivacy, onGoToTerms }: Landing
             </p>
 
             <div className="landing-cta-row">
-              <button
-                type="button"
+              <a
+                href="/partner-portals"
                 className="btn-hero-primary"
-                onClick={() => onGoToLogin(UserRole.SMALL_LAB)}
+                style={{ textDecoration: 'none', display: 'inline-flex', alignItems: 'center' }}
+                onClick={(e) => handleSpaLink(e, '/partner-portals')}
               >
                 Choose Your Portal &amp; Sign In →
-              </button>
+              </a>
               <a
-                href="#workflow"
+                href="/how-it-works"
                 className="btn-hero-secondary"
                 style={{ textDecoration: 'none', display: 'inline-flex', alignItems: 'center' }}
+                onClick={(e) => handleSpaLink(e, '/how-it-works')}
               >
                 See How It Works
               </a>
@@ -466,73 +98,80 @@ export function LandingPage({ onGoToLogin, onGoToPrivacy, onGoToTerms }: Landing
             </div>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-              {WEB_ROLE_CARDS.map((card) => (
-                <button
-                  key={card.role}
-                  type="button"
-                  onClick={() => onGoToLogin(card.role)}
-                  style={{
-                    width: '100%',
-                    textAlign: 'left',
-                    background: 'rgba(255, 255, 255, 0.08)',
-                    border: '1px solid rgba(255, 255, 255, 0.14)',
-                    borderRadius: '12px',
-                    padding: '12px 14px',
-                    color: '#FFFFFF',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: '12px',
-                    cursor: 'pointer',
-                    fontFamily: 'inherit',
-                  }}
-                >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                    <span style={{ fontSize: '1.35rem' }}>{card.icon}</span>
-                    <div>
-                      <div style={{ fontWeight: 700, fontSize: '0.9rem' }}>
-                        {ROLE_LABELS[card.role]}
-                      </div>
-                      <div style={{ fontSize: '0.75rem', color: '#CBD5E1' }}>
-                        {card.summary}
+              {WEB_ROLE_CARDS.map((card) => {
+                const loginHref = `/login?role=${card.role}`;
+                return (
+                  <a
+                    key={card.role}
+                    href={loginHref}
+                    onClick={(e) => handleSpaLink(e, loginHref)}
+                    style={{
+                      width: '100%',
+                      textAlign: 'left',
+                      textDecoration: 'none',
+                      background: 'rgba(255, 255, 255, 0.08)',
+                      border: '1px solid rgba(255, 255, 255, 0.14)',
+                      borderRadius: '12px',
+                      padding: '12px 14px',
+                      color: '#FFFFFF',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: '12px',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                      <span style={{ fontSize: '1.35rem' }}>{card.icon}</span>
+                      <div>
+                        <div style={{ fontWeight: 700, fontSize: '0.9rem' }}>
+                          {ROLE_LABELS[card.role]}
+                        </div>
+                        <div style={{ fontSize: '0.75rem', color: '#CBD5E1' }}>
+                          Sign in with Google, Password, or Email OTP
+                        </div>
                       </div>
                     </div>
-                  </div>
-                  <span style={{ color: '#5EEAD4', fontWeight: 700, fontSize: '0.85rem' }}>
-                    Sign In →
-                  </span>
-                </button>
-              ))}
+                    <span style={{ color: '#5EEAD4', fontWeight: 700 }}>→</span>
+                  </a>
+                );
+              })}
 
-              <div
+              <a
+                href="/partner-portals/phlebo-app"
+                onClick={(e) => handleSpaLink(e, '/partner-portals/phlebo-app')}
                 style={{
                   background: 'rgba(245, 158, 11, 0.14)',
-                  border: '1px solid rgba(251, 191, 36, 0.35)',
+                  border: '1px solid rgba(245, 158, 11, 0.35)',
                   borderRadius: '12px',
-                  padding: '12px 14px',
-                  color: '#FEF3C7',
+                  padding: '11px 14px',
                   display: 'flex',
                   alignItems: 'center',
-                  gap: '12px',
+                  justifyContent: 'space-between',
+                  gap: '10px',
+                  textDecoration: 'none',
                 }}
               >
-                <span style={{ fontSize: '1.35rem' }}>🏍️</span>
-                <div>
-                  <div style={{ fontWeight: 700, fontSize: '0.86rem', color: '#FDE68A' }}>
-                    Field Phlebotomists — Mobile App Only
-                  </div>
-                  <div style={{ fontSize: '0.75rem', color: '#FEF3C7', marginTop: '2px' }}>
-                    Field riders sign in exclusively through the LabSetu Mobile App.
+                <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                  <span style={{ fontSize: '1.25rem' }}>📱</span>
+                  <div>
+                    <div style={{ fontWeight: 700, fontSize: '0.84rem', color: '#FDE68A' }}>
+                      Field Phlebotomists — Mobile App Only
+                    </div>
+                    <div style={{ fontSize: '0.74rem', color: '#FEF3C7' }}>
+                      Field riders sign in exclusively through the LabSetu Mobile App.
+                    </div>
                   </div>
                 </div>
-              </div>
+                <span style={{ color: '#FDE68A', fontWeight: 700 }}>→</span>
+              </a>
             </div>
           </div>
         </div>
       </header>
 
-      {/* Role Selection Section */}
-      <section id="roles" className="landing-section">
+      {/* Role Cards Overview */}
+      <section className="landing-section">
         <div className="landing-section-head">
           <h2>Choose Your Workspace Portal</h2>
           <p>
@@ -542,88 +181,51 @@ export function LandingPage({ onGoToLogin, onGoToPrivacy, onGoToTerms }: Landing
         </div>
 
         <div className="role-portal-grid">
-          {WEB_ROLE_CARDS.map((card) => (
-            <div key={card.role} className="role-portal-card">
-              <div
-                className="role-portal-badge"
-                style={{ background: card.accentBg, color: card.accentColor }}
-              >
-                {card.icon}
-              </div>
+          {WEB_ROLE_CARDS.map((card) => {
+            const loginHref = `/login?role=${card.role}`;
+            return (
+              <div key={card.role} className="role-portal-card">
+                <div
+                  className="role-portal-badge"
+                  style={{ background: card.accentBg, color: card.accentColor }}
+                >
+                  {card.icon}
+                </div>
 
-              <div>
-                <h3 style={{ fontSize: '1.08rem', fontWeight: 800, color: '#0F172A' }}>
-                  {ROLE_LABELS[card.role]}
-                </h3>
-                <p style={{ fontSize: '0.84rem', color: '#64748B', marginTop: '6px', lineHeight: 1.5 }}>
-                  {card.summary}
-                </p>
-              </div>
+                <div>
+                  <h3 style={{ fontSize: '1.08rem', fontWeight: 800, color: '#0F172A' }}>
+                    {ROLE_LABELS[card.role]}
+                  </h3>
+                  <p style={{ fontSize: '0.84rem', color: '#64748B', marginTop: '6px', lineHeight: 1.5 }}>
+                    {card.summary}
+                  </p>
+                </div>
 
-              <ul style={{ listStyle: 'none', display: 'flex', flexDirection: 'column', gap: '8px', flex: 1 }}>
-                {card.features.map((feat) => (
-                  <li key={feat} style={{ fontSize: '0.8rem', color: '#334155', display: 'flex', gap: '8px', alignItems: 'flex-start' }}>
-                    <span style={{ color: '#0D9488', fontWeight: 800 }}>✓</span>
-                    <span>{feat}</span>
-                  </li>
-                ))}
-              </ul>
+                <ul style={{ listStyle: 'none', display: 'flex', flexDirection: 'column', gap: '8px', flex: 1 }}>
+                  {card.features.map((feat) => (
+                    <li key={feat} style={{ fontSize: '0.8rem', color: '#334155', display: 'flex', gap: '8px', alignItems: 'flex-start' }}>
+                      <span style={{ color: '#0D9488', fontWeight: 800 }}>✓</span>
+                      <span>{feat}</span>
+                    </li>
+                  ))}
+                </ul>
 
-              <button
-                type="button"
-                className="btn-primary btn-full"
-                onClick={() => onGoToLogin(card.role)}
-              >
-                Sign In to {ROLE_LABELS[card.role]} →
-              </button>
-            </div>
-          ))}
-        </div>
-
-        <div
-          style={{
-            marginTop: '20px',
-            background: '#FFFBEB',
-            border: '1px solid #FDE68A',
-            borderRadius: '14px',
-            padding: '18px 22px',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            flexWrap: 'wrap',
-            gap: '12px',
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-            <span style={{ fontSize: '1.6rem' }}>🏍️</span>
-            <div>
-              <div style={{ fontWeight: 700, color: '#92400E', fontSize: '0.96rem' }}>
-                Field Phlebotomist Login Is on the LabSetu Mobile App
+                <a
+                  href={loginHref}
+                  className="btn-primary btn-full"
+                  style={{ textDecoration: 'none', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
+                  onClick={(e) => handleSpaLink(e, loginHref)}
+                >
+                  Sign In to {ROLE_LABELS[card.role]} →
+                </a>
               </div>
-              <div style={{ fontSize: '0.84rem', color: '#B45309', marginTop: '2px' }}>
-                For safety and live GPS sample tracking, phlebotomists can only sign in using the
-                LabSetu Mobile App — website sign-in is disabled for courier accounts.
-              </div>
-            </div>
-          </div>
-          <span
-            style={{
-              background: '#FEF3C7',
-              color: '#92400E',
-              fontWeight: 700,
-              fontSize: '0.78rem',
-              padding: '6px 12px',
-              borderRadius: '999px',
-              border: '1px solid #FCD34D',
-            }}
-          >
-            Mobile App Exclusive
-          </span>
+            );
+          })}
         </div>
       </section>
 
       {/* 4-Stage Custody Workflow */}
-      <section id="workflow" style={{ background: '#FFFFFF', borderTop: '1px solid #E2E8F0', borderBottom: '1px solid #E2E8F0' }}>
+      <section style={{ background: '#FFFFFF', borderTop: '1px solid #E2E8F0', borderBottom: '1px solid #E2E8F0' }}>
         <div className="landing-section">
           <div className="landing-section-head">
             <h2>Live End-to-End Sample Journey</h2>
@@ -678,11 +280,21 @@ export function LandingPage({ onGoToLogin, onGoToPrivacy, onGoToTerms }: Landing
               </p>
             </div>
           </div>
+
+          <div style={{ marginTop: '20px', textAlign: 'center' }}>
+            <a
+              href="/how-it-works"
+              onClick={(e) => handleSpaLink(e, '/how-it-works')}
+              style={{ color: '#0D9488', fontWeight: 700, textDecoration: 'none', fontSize: '0.92rem' }}
+            >
+              Open Dedicated How It Works Page →
+            </a>
+          </div>
         </div>
       </section>
 
-      {/* Account Security Section */}
-      <section id="security" className="landing-section">
+      {/* Account Security Summary */}
+      <section className="landing-section">
         <div
           style={{
             background: '#062226',
@@ -690,7 +302,7 @@ export function LandingPage({ onGoToLogin, onGoToPrivacy, onGoToTerms }: Landing
             borderRadius: '20px',
             padding: '36px 32px',
             display: 'grid',
-            gridTemplateColumns: '1.2fr 0.8fr',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
             gap: '24px',
             alignItems: 'center',
           }}
@@ -720,69 +332,17 @@ export function LandingPage({ onGoToLogin, onGoToPrivacy, onGoToTerms }: Landing
                 Supports Google, Password &amp; Email OTP Sign-In
               </div>
             </div>
-            <button
-              type="button"
+            <a
+              href={`/login?role=${UserRole.ADMIN}`}
               className="btn-hero-primary"
-              style={{ width: '100%', justifyContent: 'center' }}
-              onClick={() => onGoToLogin(UserRole.ADMIN)}
+              style={{ width: '100%', justifyContent: 'center', textDecoration: 'none', display: 'inline-flex', alignItems: 'center' }}
+              onClick={(e) => handleSpaLink(e, `/login?role=${UserRole.ADMIN}`)}
             >
               Sign In to Admin Portal →
-            </button>
+            </a>
           </div>
         </div>
       </section>
-
-      <footer style={{ borderTop: '1px solid #E2E8F0', background: '#FFFFFF', padding: '32px 24px', textAlign: 'center', fontSize: '0.84rem', color: '#64748B' }}>
-        <div style={{ maxWidth: '1240px', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '16px', alignItems: 'center' }}>
-          <div style={{ display: 'flex', gap: '20px', alignItems: 'center', flexWrap: 'wrap', justifyContent: 'center' }}>
-            <a
-              href="#roles"
-              style={{ color: '#475569', textDecoration: 'none', fontWeight: 600 }}
-            >
-              Partner Portals
-            </a>
-            <span style={{ color: '#CBD5E1' }}>•</span>
-            <a
-              href="#workflow"
-              style={{ color: '#475569', textDecoration: 'none', fontWeight: 600 }}
-            >
-              Workflow
-            </a>
-            <span style={{ color: '#CBD5E1' }}>•</span>
-            <a
-              href="#security"
-              style={{ color: '#475569', textDecoration: 'none', fontWeight: 600 }}
-            >
-              Security
-            </a>
-            <span style={{ color: '#CBD5E1' }}>•</span>
-            <a
-              href="/privacy"
-              onClick={(e) => {
-                e.preventDefault();
-                onGoToPrivacy?.();
-              }}
-              style={{ color: '#0D9488', fontWeight: 700, textDecoration: 'none', fontSize: '0.84rem' }}
-            >
-              Privacy Policy
-            </a>
-            <span style={{ color: '#CBD5E1' }}>•</span>
-            <a
-              href="/terms"
-              onClick={(e) => {
-                e.preventDefault();
-                onGoToTerms?.();
-              }}
-              style={{ color: '#0D9488', fontWeight: 700, textDecoration: 'none', fontSize: '0.84rem' }}
-            >
-              Terms &amp; Conditions
-            </a>
-          </div>
-          <div>
-            © {new Date().getFullYear()} {LABSETU_THEME.brand.name} Diagnostics Network • Connected Sample Pickup &amp; Lab Reporting • All Rights Reserved
-          </div>
-        </div>
-      </footer>
-    </div>
+    </PublicSiteLayout>
   );
 }

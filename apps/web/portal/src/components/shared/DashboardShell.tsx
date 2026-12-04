@@ -2,7 +2,12 @@ import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { LABSETU_THEME, type PlatformNotification } from '@diagnostic/shared';
 import { LabSetuLogo } from '@diagnostic/shared/web/LabSetuLogo';
 import { type FormatLabelFn, type SidebarNavItem } from '../../dashboards/types';
-import { markNotificationRead } from '../../services/firestoreService';
+import { auth } from '../../firebase';
+import {
+  clearAllNotifications,
+  markAllNotificationsRead,
+  markNotificationRead,
+} from '../../services/firestoreService';
 
 export interface GlobalSearchCategory {
   category: string;
@@ -480,7 +485,8 @@ export function DashboardShell<TTab extends string>({
                               if (onMarkAllNotificationsRead) {
                                 void onMarkAllNotificationsRead();
                               } else {
-                                notifications.forEach((n) => void markNotificationRead(n.id));
+                                const unreadIds = notifications.filter((n) => !n.read).map((n) => n.id);
+                                void markAllNotificationsRead(unreadIds);
                               }
                             }}
                             title="Mark all notifications as read"
@@ -503,6 +509,9 @@ export function DashboardShell<TTab extends string>({
                             onClick={() => {
                               if (onClearAllNotifications) {
                                 void onClearAllNotifications();
+                              } else {
+                                const allIds = notifications.map((n) => n.id);
+                                void clearAllNotifications(allIds, auth.currentUser?.uid);
                               }
                             }}
                             title="Clear all notifications"

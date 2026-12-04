@@ -56,6 +56,8 @@ import {
   retryOrderBroadcast,
   savePatientRecord,
   subscribeLabs,
+  clearAllNotifications,
+  markAllNotificationsRead,
   subscribeNotifications,
   subscribeOrders,
   subscribePatients,
@@ -1208,6 +1210,18 @@ export function SmallLabDashboard({
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
         notifications={notifications}
+        onMarkAllNotificationsRead={async () => {
+          const unreadIds = notifications.filter((n) => !n.read).map((n) => n.id);
+          if (unreadIds.length === 0) return;
+          await markAllNotificationsRead(unreadIds);
+          setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
+        }}
+        onClearAllNotifications={async () => {
+          const allIds = notifications.map((n) => n.id);
+          if (allIds.length === 0) return;
+          await clearAllNotifications(allIds, session.profile.id || session.firebaseUser?.uid);
+          setNotifications([]);
+        }}
         notifTitle="Lab Alerts"
         notifSubtitle={ROLE_LABELS[session.profile.role]}
         notifEmptyText="No alerts yet."
