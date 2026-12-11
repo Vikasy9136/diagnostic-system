@@ -12,7 +12,20 @@
           "package_name": "com.diagnostic.phleboapp"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "125622512041-r2cbct9as841rlv7822v9trpfgpnrqh4.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.diagnostic.phleboapp",
+            "certificate_hash": "3685fe0bc588de9a5440532eb3a5abefbf87b2db"
+          }
+        },
+        {
+          "client_id": "125622512041-3cl3caegco0hbu8sadqd2960q41c5sql.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyCJLiTrh0PdB08zqa3qfya3TC5iWzkI_w8"
@@ -20,7 +33,12 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "125622512041-3cl3caegco0hbu8sadqd2960q41c5sql.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
         }
       }
     }
