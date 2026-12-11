@@ -1,4 +1,5 @@
-import { Platform } from 'react-native';
+import { Platform, TurboModuleRegistry } from 'react-native';
+import Constants from 'expo-constants';
 import * as Linking from 'expo-linking';
 import * as WebBrowser from 'expo-web-browser';
 import {
@@ -45,8 +46,15 @@ export interface NativeGoogleSignInResult {
 
 async function getGoogleSigninModule() {
   if (Platform.OS === 'web') return null;
+  if (Constants.appOwnership === 'expo' || !TurboModuleRegistry.get('RNGoogleSignin')) {
+    return null;
+  }
   try {
-    return await import('@react-native-google-signin/google-signin');
+    const mod = await import('@react-native-google-signin/google-signin');
+    if (!mod?.GoogleSignin || typeof mod.GoogleSignin.configure !== 'function') {
+      return null;
+    }
+    return mod;
   } catch (err) {
     console.warn('[nativeGoogleAuth] Native GoogleSignin module unavailable:', err);
     return null;
@@ -243,6 +251,13 @@ export async function signInWithNativeGoogle(): Promise<NativeGoogleSignInResult
     }
 
     const rawMsg = err instanceof Error ? err.message : '';
+    if (
+      rawMsg.includes('RNGoogleSignin') ||
+      rawMsg.includes('TurboModuleRegistry') ||
+      rawMsg.includes('configure')
+    ) {
+      return await signInWithWebGoogleBridge();
+    }
     if (rawMsg.toLowerCase().includes('network') || rawMsg.toLowerCase().includes('internet')) {
       return {
         status: 'error',
