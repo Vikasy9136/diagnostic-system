@@ -1,11 +1,8 @@
 import { Platform, TurboModuleRegistry } from 'react-native';
 import Constants from 'expo-constants';
-import * as Linking from 'expo-linking';
-import * as WebBrowser from 'expo-web-browser';
 import {
   GoogleAuthProvider,
   signInWithCredential,
-  signInWithCustomToken,
   type UserCredential,
 } from 'firebase/auth';
 import { auth } from '../firebase';
@@ -22,17 +19,6 @@ const DEFAULT_GOOGLE_WEB_CLIENT_ID =
 const GOOGLE_WEB_CLIENT_ID =
   (typeof process !== 'undefined' && process.env?.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID?.trim()) ||
   DEFAULT_GOOGLE_WEB_CLIENT_ID;
-
-const DEFAULT_API_BASE =
-  'https://us-central1-labsetu-diagnostics.cloudfunctions.net/api/api/v1';
-
-const API_BASE_URL = (
-  (typeof process !== 'undefined' && process.env?.EXPO_PUBLIC_API_URL?.trim()) ||
-  DEFAULT_API_BASE
-).replace(/\/$/, '');
-
-const MOBILE_GOOGLE_BRIDGE_URL =
-  'https://labsetu-diagnostics.web.app/mobile-google-auth';
 
 let configured = false;
 let signInInProgress = false;
@@ -61,93 +47,6 @@ async function getGoogleSigninModule() {
   }
 }
 
-async function signInWithWebGoogleBridge(): Promise<NativeGoogleSignInResult> {
-  try {
-    const redirectUri = Linking.createURL('google-auth');
-    const authUrl = `${MOBILE_GOOGLE_BRIDGE_URL}?role=PHLEBOTOMIST&redirect_uri=${encodeURIComponent(
-      redirectUri
-    )}`;
-    const result = await WebBrowser.openAuthSessionAsync(authUrl, redirectUri);
-
-    if (result.type === 'cancel' || result.type === 'dismiss') {
-      return {
-        status: 'cancelled',
-        errorCode: 'USER_CANCELLED',
-        userMessage: 'Google sign-in was cancelled.',
-      };
-    }
-
-    if (result.type !== 'success' || !result.url) {
-      return {
-        status: 'error',
-        errorCode: 'GOOGLE_BRIDGE_FAILED',
-        userMessage: 'Could not complete Google Sign-In. Please try again or use Email OTP.',
-      };
-    }
-
-    const parsed = Linking.parse(result.url);
-    const params = (parsed.queryParams || {}) as Record<string, string | undefined>;
-
-    if (params.authErrorMessage || params.authErrorCode) {
-      return {
-        status: 'error',
-        errorCode: params.authErrorCode || 'AUTH_REJECTED',
-        userMessage:
-          params.authErrorMessage || 'Could not sign in with this Google account.',
-      };
-    }
-
-    const code = params.code?.trim();
-    if (!code) {
-      return {
-        status: 'error',
-        errorCode: 'MISSING_AUTH_CODE',
-        userMessage: 'Google sign-in did not return an authentication code. Please try again.',
-      };
-    }
-
-    const redeemRes = await fetch(`${API_BASE_URL}/auth/mobile-google-redeem`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'X-Client-Platform': 'mobile',
-      },
-      body: JSON.stringify({ code }),
-    });
-
-    const redeemJson = (await redeemRes.json().catch(() => null)) as {
-      success?: boolean;
-      data?: { customToken?: string };
-      error?: { message?: string };
-      message?: string;
-    } | null;
-
-    if (!redeemRes.ok || !redeemJson?.success || !redeemJson.data?.customToken) {
-      return {
-        status: 'error',
-        errorCode: 'REDEEM_FAILED',
-        userMessage:
-          redeemJson?.error?.message ||
-          redeemJson?.message ||
-          'Unable to verify Google sign-in session. Please try again.',
-      };
-    }
-
-    const userCredential = await signInWithCustomToken(auth, redeemJson.data.customToken);
-    return {
-      status: 'success',
-      credential: userCredential,
-    };
-  } catch (err: unknown) {
-    const rawMsg = err instanceof Error ? err.message : '';
-    return {
-      status: 'error',
-      errorCode: 'GOOGLE_BRIDGE_ERROR',
-      userMessage: rawMsg || 'Could not complete Google Sign-In. Please try again.',
-    };
-  }
-}
-
 export async function signOutNativeGoogle(): Promise<void> {
   if (Platform.OS === 'web') return;
   try {
@@ -170,7 +69,21 @@ export async function signInWithNativeGoogle(): Promise<NativeGoogleSignInResult
 
   const mod = await getGoogleSigninModule();
   if (!mod) {
-    return await signInWithWebGoogleBridge();
+    return {
+      status: 'error',
+      errorCode: 'NATIVE_MODULE_UNAVAILABLE',
+      userMessage:
+        'Native Google Sign-In requires the LabSetu Android development or release build (not Expo Go). Please install the native APK or sign in with Email & Password / Email OTP.',
+    };
+  }
+
+  if (!GOOGLE_WEB_CLIENT_ID) {
+    return {
+      status: 'error',
+      errorCode: 'OAUTH_CONFIGURATION_REQUIRED',
+      userMessage:
+        'Google Sign-In is not configured correctly (missing Web OAuth Client ID). Please contact LabSetu support.',
+    };
   }
 
   const { GoogleSignin, statusCodes, isErrorWithCode, isSuccessResponse, isCancelledResponse } = mod;
@@ -187,7 +100,7 @@ export async function signInWithNativeGoogle(): Promise<NativeGoogleSignInResult
 
     await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
 
-    // Sign out any cached Google selection so Android shows the native Account Picker cleanly
+    // Clear cached selection so Android always presents the native Google Account Picker
     try {
       await GoogleSignin.signOut();
     } catch {
@@ -200,7 +113,7 @@ export async function signInWithNativeGoogle(): Promise<NativeGoogleSignInResult
       return {
         status: 'cancelled',
         errorCode: 'USER_CANCELLED',
-        userMessage: 'Google sign-in was cancelled.',
+        userMessage: 'Please select a Google account to continue.',
       };
     }
 
@@ -215,7 +128,12 @@ export async function signInWithNativeGoogle(): Promise<NativeGoogleSignInResult
     }
 
     if (!idToken) {
-      return await signInWithWebGoogleBridge();
+      return {
+        status: 'error',
+        errorCode: 'MISSING_ID_TOKEN',
+        userMessage:
+          'Google Sign-In did not return a valid verification token. Please try again or contact support.',
+      };
     }
 
     const firebaseCredential = GoogleAuthProvider.credential(idToken);
@@ -230,24 +148,66 @@ export async function signInWithNativeGoogle(): Promise<NativeGoogleSignInResult
         return {
           status: 'cancelled',
           errorCode: 'USER_CANCELLED',
-          userMessage: 'Google sign-in was cancelled.',
+          userMessage: 'Please select a Google account to continue.',
         };
       }
       if (err.code === statusCodes.IN_PROGRESS) {
         return {
           status: 'error',
           errorCode: 'IN_PROGRESS',
-          userMessage: 'Google Sign-In is already in progress.',
+          userMessage: 'Google Sign-In is already in progress. Please wait.',
+        };
+      }
+      if (err.code === statusCodes.PLAY_SERVICES_NOT_AVAILABLE) {
+        return {
+          status: 'error',
+          errorCode: 'PLAY_SERVICES_NOT_AVAILABLE',
+          userMessage: 'Google Play Services needs an update or is unavailable on this device.',
         };
       }
       if (
-        err.code === statusCodes.PLAY_SERVICES_NOT_AVAILABLE ||
         String(err.code) === '10' ||
         String(err.message || '').includes('DEVELOPER_ERROR')
       ) {
-        console.warn('[nativeGoogleAuth] Native GoogleSignin unavailable/re-signed; falling back to web OAuth bridge.');
-        return await signInWithWebGoogleBridge();
+        console.error('[nativeGoogleAuth] DEVELOPER_ERROR (code 10): SHA-1 or Web Client ID mismatch.');
+        return {
+          status: 'error',
+          errorCode: 'OAUTH_CONFIGURATION_REQUIRED',
+          userMessage:
+            'Google Sign-In is not configured correctly for this app signature. Please use Email & Password or Email OTP, or update from the official app build.',
+        };
       }
+    }
+
+    const fbCode = (err as { code?: string })?.code || '';
+    if (fbCode === 'auth/account-exists-with-different-credential') {
+      return {
+        status: 'error',
+        errorCode: 'ACCOUNT_EXISTS_DIFFERENT_CREDENTIAL',
+        userMessage:
+          'This email is already linked to another sign-in method. Please sign in with Email & Password or Email OTP.',
+      };
+    }
+    if (fbCode === 'auth/user-disabled') {
+      return {
+        status: 'error',
+        errorCode: 'ACCOUNT_DISABLED',
+        userMessage: 'Your account has been paused by Platform Admin. Please contact support.',
+      };
+    }
+    if (fbCode === 'auth/invalid-credential') {
+      return {
+        status: 'error',
+        errorCode: 'INVALID_CREDENTIAL',
+        userMessage: 'Your Google account could not be verified. Please try again.',
+      };
+    }
+    if (fbCode === 'auth/network-request-failed') {
+      return {
+        status: 'error',
+        errorCode: 'NETWORK_ERROR',
+        userMessage: 'Unable to connect. Please check your internet connection and try again.',
+      };
     }
 
     const rawMsg = err instanceof Error ? err.message : '';
@@ -256,21 +216,36 @@ export async function signInWithNativeGoogle(): Promise<NativeGoogleSignInResult
       rawMsg.includes('TurboModuleRegistry') ||
       rawMsg.includes('configure')
     ) {
-      return await signInWithWebGoogleBridge();
+      return {
+        status: 'error',
+        errorCode: 'NATIVE_MODULE_UNAVAILABLE',
+        userMessage:
+          'Native Google Sign-In requires the LabSetu Android development or release build (not Expo Go).',
+      };
+    }
+    if (
+      rawMsg.toLowerCase().includes('no saved credential') ||
+      rawMsg.toLowerCase().includes('no google account')
+    ) {
+      return {
+        status: 'error',
+        errorCode: 'NO_GOOGLE_ACCOUNT',
+        userMessage: 'No Google account is signed in on this device. Please add one in Android Settings.',
+      };
     }
     if (rawMsg.toLowerCase().includes('network') || rawMsg.toLowerCase().includes('internet')) {
       return {
         status: 'error',
         errorCode: 'NETWORK_ERROR',
-        userMessage: 'No internet connection. Please check your network and try again.',
+        userMessage: 'Unable to connect. Please check your internet connection and try again.',
       };
     }
 
-    console.error('[nativeGoogleAuth] Sign-in error:', rawMsg);
+    console.error('[nativeGoogleAuth] Native sign-in error:', rawMsg);
     return {
       status: 'error',
       errorCode: 'GOOGLE_SIGNIN_FAILED',
-      userMessage: 'Could not complete Google Sign-In. Please try again or use Email OTP.',
+      userMessage: 'Your account could not be verified with Google. Please try again or use Email OTP.',
     };
   } finally {
     signInInProgress = false;
