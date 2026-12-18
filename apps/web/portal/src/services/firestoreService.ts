@@ -307,9 +307,15 @@ export async function verifyOtpApi(params: {
   otp: string;
   portalRole?: UserRole;
   clientType?: 'WEB' | 'MOBILE';
-}): Promise<{ customToken: string | null; devSessionToken?: string; userProfile: UserProfile }> {
+}): Promise<{
+  customToken: string | null;
+  emailSignInLink?: string;
+  devSessionToken?: string;
+  userProfile: UserProfile;
+}> {
   const res = await callPublicAuthEndpoint<{
     customToken: string | null;
+    emailSignInLink?: string;
     devSessionToken?: string;
     userProfile: UserProfile;
   }>('/auth/otp/verify', {

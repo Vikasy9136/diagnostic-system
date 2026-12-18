@@ -16,6 +16,7 @@ import {
   signInWithPopup,
   signInWithRedirect,
   signInWithCustomToken,
+  signInWithEmailLink,
   signOut,
   getIdTokenResult,
   type User,
@@ -712,6 +713,10 @@ export function LoginPage({
         await signInWithCustomToken(auth, data.customToken);
         return;
       }
+      if (data.emailSignInLink && data.userProfile?.email) {
+        await signInWithEmailLink(auth, data.userProfile.email, data.emailSignInLink);
+        return;
+      }
       onShowAlert({
         variant: 'error',
         title: 'Sign-In Incomplete',
@@ -730,10 +735,15 @@ export function LoginPage({
         });
         return;
       }
+      const msg =
+        err instanceof Error && err.message
+          ? err.message
+          : 'Could not reach the sign-in service. Please try again.';
+      setInlineError(msg);
       onShowAlert({
         variant: 'error',
         title: 'Verification Error',
-        message: 'Could not reach the sign-in service. Please try again.',
+        message: msg,
       });
     } finally {
       setSubmitting(false);

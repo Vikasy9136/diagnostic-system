@@ -1931,13 +1931,34 @@ export async function loginWithIdentifierAndPassword(
   return { customToken, userProfile: enrichedProfile };
 }
 
+async function issueFirebaseSessionCredential(
+  targetUid: string,
+  normalizedEmail: string,
+  claims: object
+): Promise<{ customToken: string | null; emailSignInLink?: string }> {
+  try {
+    const customToken = await auth.createCustomToken(targetUid, claims);
+    return { customToken };
+  } catch (tokenErr) {
+    console.warn(
+      `[auth] createCustomToken failed for ${normalizedEmail}; falling back to email sign-in link:`,
+      tokenErr instanceof Error ? tokenErr.message : tokenErr
+    );
+    const emailSignInLink = await auth.generateSignInWithEmailLink(normalizedEmail, {
+      url: 'https://labsetu-diagnostics.web.app/login',
+      handleCodeInApp: true,
+    });
+    return { customToken: null, emailSignInLink };
+  }
+}
+
 export async function verifyEmailOtp(
   identifier: string,
   otp: string,
   portalRole?: UserRole,
   clientType?: 'WEB' | 'MOBILE',
   meta?: { ipAddress?: string; userAgent?: string }
-): Promise<{ customToken: string; userProfile: UserProfile }> {
+): Promise<{ customToken: string | null; emailSignInLink?: string; userProfile: UserProfile }> {
   const cleanInput = String(identifier || '').trim();
   const usedEmail = isEmailIdentifier(cleanInput);
   const profile = await resolveProvisionedUserByIdentifier(cleanInput);
@@ -2072,7 +2093,11 @@ export async function verifyEmailOtp(
 
   const claims = buildCompactCustomClaims(enrichedProfile, ADMIN_EMAIL);
   await auth.setCustomUserClaims(targetUid, claims);
-  const customToken = await auth.createCustomToken(targetUid, claims);
+  const { customToken, emailSignInLink } = await issueFirebaseSessionCredential(
+    targetUid,
+    normalized,
+    claims
+  );
 
   await db.collection('users').doc(targetUid).set(enrichedProfile, { merge: true });
   await db.collection('user_directory').doc(normalized).set(enrichedProfile, { merge: true });
@@ -2093,7 +2118,11 @@ export async function verifyEmailOtp(
     await ensureOrganisationBootstrapped(normalized).catch(() => { });
   }
 
-  return { customToken, userProfile: enrichedProfile };
+  return {
+    customToken,
+    ...(emailSignInLink ? { emailSignInLink } : {}),
+    userProfile: enrichedProfile,
+  };
 }
 
 export async function verifyAndSyncSessionRole(
