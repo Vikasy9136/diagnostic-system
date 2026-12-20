@@ -86,15 +86,11 @@ export function LoginPage({
 }: LoginPageProps) {
   const [checkingExisting, setCheckingExisting] = useState(true);
   const [authTab, setAuthTab] = useState<AuthTabMode>('password');
-  const [loginEmail, setLoginEmail] = useState(
-    selectedRole === UserRole.ADMIN ? ADMIN_LOGIN_EMAIL : ''
-  );
+  const [loginEmail, setLoginEmail] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
 
-  const [otpEmail, setOtpEmail] = useState(
-    selectedRole === UserRole.ADMIN ? ADMIN_LOGIN_EMAIL : ''
-  );
+  const [otpEmail, setOtpEmail] = useState('');
   const [otpCode, setOtpCode] = useState('');
   const [otpSent, setOtpSent] = useState(false);
   const [otpCooldown, setOtpCooldown] = useState(0);
@@ -103,15 +99,6 @@ export function LoginPage({
   const [inlineError, setInlineError] = useState<string | null>(null);
   const [inlineSuccess, setInlineSuccess] = useState<string | null>(null);
   const [suggestedCorrectRole, setSuggestedCorrectRole] = useState<UserRole | null>(null);
-
-  useEffect(() => {
-    if (selectedRole === UserRole.ADMIN && !loginEmail) {
-      setLoginEmail(ADMIN_LOGIN_EMAIL);
-    }
-    if (selectedRole === UserRole.ADMIN && !otpEmail) {
-      setOtpEmail(ADMIN_LOGIN_EMAIL);
-    }
-  }, [selectedRole, loginEmail, otpEmail]);
 
   useEffect(() => {
     if (otpCooldown <= 0) return;
@@ -219,7 +206,7 @@ export function LoginPage({
         await signOut(auth);
         const msg =
           json.error?.message ||
-          `Your email (${email}) has not been added yet. Please ask Platform Admin (${ADMIN_LOGIN_EMAIL}) to add your account first.`;
+          `Your email (${email}) has not been added yet. Please ask Platform Admin to add your account first.`;
         setInlineError(msg);
         onShowAlert({
           variant: 'error',
@@ -812,13 +799,6 @@ export function LoginPage({
                       setInlineSuccess(null);
                       setSuggestedCorrectRole(null);
                       setOtpSent(false);
-                      if (item.role === UserRole.ADMIN) {
-                        setLoginEmail(ADMIN_LOGIN_EMAIL);
-                        setOtpEmail(ADMIN_LOGIN_EMAIL);
-                      } else {
-                        if (loginEmail === ADMIN_LOGIN_EMAIL) setLoginEmail('');
-                        if (otpEmail === ADMIN_LOGIN_EMAIL) setOtpEmail('');
-                      }
                     }}
                   >
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '6px' }}>
@@ -985,21 +965,11 @@ export function LoginPage({
                 <div
                   style={{
                     display: 'flex',
-                    justifyContent:
-                      selectedRole === UserRole.ADMIN ? 'space-between' : 'flex-end',
+                    justifyContent: 'flex-end',
                     alignItems: 'center',
                     marginBottom: '16px',
                   }}
                 >
-                  {selectedRole === UserRole.ADMIN && (
-                    <button
-                      type="button"
-                      className="btn-link-muted"
-                      onClick={() => setLoginEmail(ADMIN_LOGIN_EMAIL)}
-                    >
-                      Use Admin Email
-                    </button>
-                  )}
                   <button
                     type="button"
                     className="btn-link-muted"

@@ -1,5 +1,4 @@
 import { ROLE_LABELS, UserRole } from '@diagnostic/shared';
-import { ADMIN_LOGIN_EMAIL } from '../firebase';
 import { PublicSiteLayout } from './PublicSiteLayout';
 
 export const WEB_ROLE_CARDS: {
@@ -116,7 +115,7 @@ export function PartnerPortalsPage({
         <div className="landing-section-head">
           <h2>{focusPhlebo ? 'Field Phlebotomist Mobile App' : 'Choose Your Workspace Portal'}</h2>
           <p>
-            Every account is added by our Platform Admin ({ADMIN_LOGIN_EMAIL}) and opens only its
+            Every account is added by our Platform Admin and opens only its
             matching dashboard. Signing into another role portal is automatically blocked.
           </p>
         </div>
@@ -334,10 +333,10 @@ export function SecurityPage({ onNavigate }: { onNavigate: (path: string) => voi
           <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', alignItems: 'flex-start' }}>
             <div style={{ background: 'rgba(255,255,255,0.08)', padding: '14px 16px', borderRadius: '12px', width: '100%' }}>
               <div style={{ fontSize: '0.75rem', color: '#99F6E4', fontWeight: 700 }}>
-                PRIMARY ADMIN CONTACT
+                ADMIN &amp; PARTNER ACCESS
               </div>
               <div style={{ fontSize: '0.95rem', fontWeight: 700, marginTop: '4px' }}>
-                {ADMIN_LOGIN_EMAIL}
+                Authorized Admin Accounts Only
               </div>
               <div style={{ fontSize: '0.76rem', color: '#CBD5E1', marginTop: '2px' }}>
                 Supports Google, Password &amp; Email OTP Sign-In

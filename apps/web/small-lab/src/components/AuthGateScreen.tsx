@@ -118,23 +118,19 @@ export function AuthGateScreen({
 
   const [authLoading, setAuthLoading] = useState(initialRoute.view === 'login');
   const [authTab, setAuthTab] = useState<AuthTabMode>('password');
-  const [loginEmail, setLoginEmail] = useState(
-    requiredRole === UserRole.ADMIN ? ADMIN_LOGIN_EMAIL : ''
-  );
+  const [loginEmail, setLoginEmail] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
 
   // Email OTP state
-  const [otpEmail, setOtpEmail] = useState(
-    requiredRole === UserRole.ADMIN ? ADMIN_LOGIN_EMAIL : ''
-  );
+  const [otpEmail, setOtpEmail] = useState('');
   const [otpCode, setOtpCode] = useState('');
   const [otpSent, setOtpSent] = useState(false);
   const [otpCooldown, setOtpCooldown] = useState(0);
 
   // Forgot password state
   const [forgotEmail, setForgotEmail] = useState(
-    initialRoute.emailHint || (requiredRole === UserRole.ADMIN ? ADMIN_LOGIN_EMAIL : '')
+    initialRoute.emailHint || ''
   );
   const [forgotCooldown, setForgotCooldown] = useState(0);
   const [forgotSent, setForgotSent] = useState<{
@@ -398,7 +394,7 @@ export function AuthGateScreen({
         onAuthenticated(null);
         const msg =
           json.error?.message ||
-          `Your email (${email}) has not been added yet. Please ask Platform Admin (${ADMIN_LOGIN_EMAIL}) to add your account first.`;
+          `Your email (${email}) has not been added yet. Please ask Platform Admin to add your account first.`;
         setInlineError(msg);
         onShowAlert({
           variant: 'error',
@@ -493,7 +489,7 @@ export function AuthGateScreen({
     if (dirProfile && dirProfile.isActive === false) {
       await signOut(auth);
       onAuthenticated(null);
-      const msg = `Your account (${email}) is currently paused. Please contact Platform Admin (${ADMIN_LOGIN_EMAIL}).`;
+      const msg = `Your account (${email}) is currently paused. Please contact Platform Admin.`;
       setInlineError(msg);
       onShowAlert({
         variant: 'error',
@@ -506,13 +502,13 @@ export function AuthGateScreen({
     if (!resolvedRole) {
       await signOut(auth);
       onAuthenticated(null);
-      const msg = `Your email (${email}) has not been added yet. Please ask Platform Admin (${ADMIN_LOGIN_EMAIL}) to create your account first.`;
+      const msg = `Your email (${email}) has not been added yet. Please ask Platform Admin to create your account first.`;
       setInlineError(msg);
       onShowAlert({
         variant: 'error',
         title: 'Account Not Added Yet',
         message: msg,
-        detail: `Contact ${ADMIN_LOGIN_EMAIL} to add ${email} under Team & Partner Accounts.`,
+        detail: `Contact Platform Admin to add ${email} under Team & Partner Accounts.`,
       });
       return;
     }
@@ -785,9 +781,7 @@ export function AuthGateScreen({
   }
 
   function goToForgotView(emailHint?: string) {
-    const clean =
-      (emailHint ?? loginEmail).trim() ||
-      (requiredRole === UserRole.ADMIN ? ADMIN_LOGIN_EMAIL : '');
+    const clean = (emailHint ?? loginEmail).trim();
     setForgotEmail(clean);
     setForgotSent(null);
     setInlineError(null);
@@ -1627,7 +1621,7 @@ export function AuthGateScreen({
           </div>
 
           <p className="admin-login-subtitle" style={{ marginBottom: '14px' }}>
-            Only accounts added by Platform Admin (<strong>{ADMIN_LOGIN_EMAIL}</strong>) with
+            Only accounts added by Platform Admin with
             access for <strong>{ROLE_LABELS[requiredRole]}</strong> can open this dashboard.
           </p>
 
@@ -1722,20 +1716,11 @@ export function AuthGateScreen({
               <div
                 style={{
                   display: 'flex',
-                  justifyContent: requiredRole === UserRole.ADMIN ? 'space-between' : 'flex-end',
+                  justifyContent: 'flex-end',
                   alignItems: 'center',
                   marginBottom: '16px',
                 }}
               >
-                {requiredRole === UserRole.ADMIN && (
-                  <button
-                    type="button"
-                    className="btn-link-muted"
-                    onClick={() => setLoginEmail(ADMIN_LOGIN_EMAIL)}
-                  >
-                    Fill Admin Email
-                  </button>
-                )}
                 <button
                   type="button"
                   className="btn-link-muted"
