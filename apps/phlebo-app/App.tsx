@@ -1087,13 +1087,12 @@ function PhleboAppContent() {
         toClear.forEach((n) => clearedNotifIdsRef.current.add(n.id));
         setNotifications((prev) => prev.filter((n) => !clearedNotifIdsRef.current.has(n.id)));
 
-        if (effectivePhleboId) {
-          const persisted = Array.from(clearedNotifIdsRef.current).slice(-300);
-          await AsyncStorage.setItem(
-            `@labsetu_cleared_notifs_${effectivePhleboId}`,
-            JSON.stringify(persisted)
-          ).catch(() => { });
-        }
+        const storageKeyId = effectivePhleboId || currentUid || 'phlebo';
+        const persisted = Array.from(clearedNotifIdsRef.current).slice(-300);
+        await AsyncStorage.setItem(
+          `@labsetu_cleared_notifs_${storageKeyId}`,
+          JSON.stringify(persisted)
+        ).catch(() => { });
 
         if (Platform.OS !== 'web') {
           void Notifications.dismissAllNotificationsAsync().catch(() => { });
@@ -1103,21 +1102,31 @@ function PhleboAppContent() {
         const now = new Date().toISOString();
         for (let i = 0; i < toClear.length; i += 400) {
           const chunk = toClear.slice(i, i + 400);
-          const batch = writeBatch(db);
-          chunk.forEach((n) => {
+          const buildPayload = (n: PlatformNotification) => {
             const isPersonal =
               Boolean(n.recipientUid) &&
               (n.recipientUid === currentUid ||
                 n.recipientUid === effectivePhleboId ||
                 n.recipientUid === myPhleboProfile?.id);
-            batch.update(doc(db, 'notifications', n.id), {
+            return {
               read: true,
               readAt: now,
               clearedByUids: arrayUnion(clearUid),
               ...(isPersonal ? { archivedByPhlebo: true } : {}),
+            };
+          };
+          try {
+            const batch = writeBatch(db);
+            chunk.forEach((n) => {
+              batch.update(doc(db, 'notifications', n.id), buildPayload(n));
             });
-          });
-          await batch.commit();
+            await batch.commit();
+          } catch (batchErr) {
+            console.warn('[notifications] Batch clear failed, retrying individually:', batchErr);
+            await Promise.allSettled(
+              chunk.map((n) => updateDoc(doc(db, 'notifications', n.id), buildPayload(n)))
+            );
+          }
         }
 
         showToast({
@@ -1126,10 +1135,11 @@ function PhleboAppContent() {
           subtitle: `${toClear.length} notification(s) cleared.`,
         });
       } catch (err) {
+        console.warn('[notifications] Clear notifications sync warning:', err);
         showToast({
-          variant: 'WARNING',
-          title: 'Clear Notifications Failed',
-          subtitle: err instanceof Error ? err.message : 'Unable to sync cleared notifications.',
+          variant: 'INFO',
+          title: 'Notifications Cleared',
+          subtitle: 'Notifications cleared on this device.',
         });
       } finally {
         clearingNotificationsRef.current = false;
