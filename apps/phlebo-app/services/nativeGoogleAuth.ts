@@ -143,6 +143,14 @@ export async function signInWithNativeGoogle(): Promise<NativeGoogleSignInResult
       credential: userCredential,
     };
   } catch (err: unknown) {
+    const rawCode = (err as { code?: unknown })?.code;
+    const rawMessage = err instanceof Error ? err.message : String(err);
+    console.error('[nativeGoogleAuth] Raw Google/Firebase sign-in error:', {
+      code: rawCode,
+      message: rawMessage,
+      err,
+    });
+
     if (isErrorWithCode && isErrorWithCode(err)) {
       if (err.code === statusCodes.SIGN_IN_CANCELLED) {
         return {
