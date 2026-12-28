@@ -11,7 +11,7 @@ const FESTIVAL_ALIASES = [
     key: 'default',
     aliasName: 'LauncherDefault',
     resName: 'ic_launcher_festival_default',
-    sourceRel: '../../packages/shared/assets/brand/icons/default/labsetu-icon-only.png',
+    sourceRel: './assets/adaptive-icon.png',
     defaultEnabled: true,
   },
   {
