@@ -243,3 +243,217 @@ brandingRouter.post(
     }
   }
 );
+
+// ===========================================================================
+// DYNAMIC PHLEBO APP RELEASE & LIVE OTA SYNC
+// ===========================================================================
+
+export interface PhleboAppReleaseConfig {
+  appName: string;
+  packageName: string;
+  appVersion: string;
+  versionCode: number;
+  buildId: string;
+  apkUrl: string;
+  aabUrl?: string;
+  channel: string;
+  expoProjectId: string;
+  releaseNotes?: string;
+  otaUpdateId?: string;
+  otaCreatedAt?: string;
+  otaRuntimeVersion?: string;
+  otaLiveSynced?: boolean;
+  updatedAt: string;
+  updatedBy: string;
+}
+
+const PHLEBO_RELEASE_DOC_ID = 'phleboAppRelease';
+const DEFAULT_EXPO_PROJECT_ID = 'e5bd37ce-6506-43ec-8199-3ca004bc234a';
+
+const DEFAULT_PHLEBO_RELEASE: PhleboAppReleaseConfig = {
+  appName: 'LabSetu Partner (Phlebo App)',
+  packageName: 'com.diagnostic.phleboapp',
+  appVersion: '1.0.1',
+  versionCode: 5,
+  buildId: '6ef32a5d-dbb6-48c7-ac7b-3eb5e4b82ea3',
+  apkUrl: 'https://expo.dev/artifacts/eas/h_XaBUElh7-O4VWk_h7Glpuyofu4A3Gop93AFhMTVW8.apk',
+  aabUrl: 'https://expo.dev/artifacts/eas/PGxmoJtoL_lbKv486wcNyhoIVd5WsNjtk9py2jKuU_E.aab',
+  channel: 'production',
+  expoProjectId: DEFAULT_EXPO_PROJECT_ID,
+  releaseNotes:
+    'Includes Wallet & Payouts, Barcode Scan, Handover OTP, and live OTA updates.',
+  otaUpdateId: '01a2bb76-9f4a-72b1-b8b5-4710b0597575',
+  otaCreatedAt: '2026-12-28T07:04:03.146Z',
+  otaRuntimeVersion: '1.0.1',
+  updatedAt: '2026-12-28T07:04:03.146Z',
+  updatedBy: 'system',
+};
+
+let mockPhleboReleaseDoc: PhleboAppReleaseConfig = { ...DEFAULT_PHLEBO_RELEASE };
+
+async function readPhleboReleaseDoc(): Promise<PhleboAppReleaseConfig> {
+  const { db } = initializeFirebase();
+  if (!db) {
+    return { ...mockPhleboReleaseDoc };
+  }
+  const snap = await db.collection(SETTINGS_DOC_PATH).doc(PHLEBO_RELEASE_DOC_ID).get();
+  if (!snap.exists) {
+    return { ...DEFAULT_PHLEBO_RELEASE };
+  }
+  const data = snap.data() as Partial<PhleboAppReleaseConfig>;
+  return {
+    ...DEFAULT_PHLEBO_RELEASE,
+    ...data,
+    versionCode: Number.isFinite(Number(data.versionCode))
+      ? Number(data.versionCode)
+      : DEFAULT_PHLEBO_RELEASE.versionCode,
+  };
+}
+
+async function fetchLiveExpoOtaManifest(
+  expoProjectId: string,
+  runtimeVersion: string,
+  channel: string
+): Promise<{ otaUpdateId?: string; otaCreatedAt?: string; otaRuntimeVersion?: string } | null> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 2500);
+  try {
+    const res = await fetch(`https://u.expo.dev/${encodeURIComponent(expoProjectId)}`, {
+      method: 'GET',
+      headers: {
+        'expo-platform': 'android',
+        'expo-runtime-version': runtimeVersion,
+        'expo-channel-name': channel,
+      },
+      signal: controller.signal,
+    });
+    if (!res.ok) return null;
+    const rawText = await res.text();
+    // Parse JSON manifest inside multipart/form-data or direct JSON response
+    const jsonMatch = rawText.match(/\{[\s\S]*?"id"\s*:\s*"[^"]+"[\s\S]*?"createdAt"\s*:\s*"[^"]+"[\s\S]*?\}/);
+    if (!jsonMatch) return null;
+    // Extract top-level manifest fields safely
+    const idMatch = rawText.match(/"id"\s*:\s*"([^"]+)"/);
+    const createdAtMatch = rawText.match(/"createdAt"\s*:\s*"([^"]+)"/);
+    const runtimeMatch = rawText.match(/"runtimeVersion"\s*:\s*"([^"]+)"/);
+    if (!idMatch) return null;
+    return {
+      otaUpdateId: idMatch[1],
+      otaCreatedAt: createdAtMatch?.[1],
+      otaRuntimeVersion: runtimeMatch?.[1] || runtimeVersion,
+    };
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * Public endpoint returning the latest Phlebo APK download link + live Expo OTA update status.
+ */
+brandingRouter.get('/phlebo-app-release', async (_req: Request, res: Response, next: NextFunction) => {
+  try {
+    const baseDoc = await readPhleboReleaseDoc();
+    const liveOta = await fetchLiveExpoOtaManifest(
+      baseDoc.expoProjectId || DEFAULT_EXPO_PROJECT_ID,
+      baseDoc.appVersion || '1.0.1',
+      baseDoc.channel || 'production'
+    );
+    const release: PhleboAppReleaseConfig = {
+      ...baseDoc,
+      otaUpdateId: liveOta?.otaUpdateId || baseDoc.otaUpdateId,
+      otaCreatedAt: liveOta?.otaCreatedAt || baseDoc.otaCreatedAt,
+      otaRuntimeVersion: liveOta?.otaRuntimeVersion || baseDoc.otaRuntimeVersion || baseDoc.appVersion,
+      otaLiveSynced: Boolean(liveOta?.otaUpdateId),
+    };
+    res.setHeader('Cache-Control', 'public, max-age=30, stale-while-revalidate=60');
+    res.json({ success: true, release });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/**
+ * Admin endpoint to publish/update the latest Phlebo APK / AAB release link and metadata.
+ */
+brandingRouter.put(
+  '/phlebo-app-release',
+  requireAuth,
+  requireRoles(UserRole.ADMIN),
+  requirePermissions('MANAGE_SETTINGS'),
+  async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
+    try {
+      const actorEmail = req.user?.email || 'admin@labsetu.com';
+      const body = req.body as Partial<PhleboAppReleaseConfig>;
+      const existing = await readPhleboReleaseDoc();
+
+      const apkUrl = String(body.apkUrl ?? existing.apkUrl).trim();
+      if (!/^https:\/\/.+/i.test(apkUrl)) {
+        throw new AppError('APK URL must be a valid HTTPS URL.', 400, 'INVALID_APK_URL');
+      }
+
+      const aabUrl = body.aabUrl !== undefined ? String(body.aabUrl).trim() : existing.aabUrl;
+      if (aabUrl && !/^https:\/\/.+/i.test(aabUrl)) {
+        throw new AppError('AAB URL must be a valid HTTPS URL.', 400, 'INVALID_AAB_URL');
+      }
+
+      const nextDoc: PhleboAppReleaseConfig = {
+        appName: String(body.appName || existing.appName).trim().slice(0, 80),
+        packageName: String(body.packageName || existing.packageName).trim().slice(0, 80),
+        appVersion: String(body.appVersion || existing.appVersion).trim().slice(0, 32),
+        versionCode: Number.isFinite(Number(body.versionCode))
+          ? Math.max(1, Math.round(Number(body.versionCode)))
+          : existing.versionCode,
+        buildId: String(body.buildId ?? existing.buildId).trim().slice(0, 80),
+        apkUrl,
+        aabUrl: aabUrl || undefined,
+        channel: String(body.channel || existing.channel || 'production').trim().slice(0, 40),
+        expoProjectId: String(body.expoProjectId || existing.expoProjectId || DEFAULT_EXPO_PROJECT_ID).trim(),
+        releaseNotes: String(body.releaseNotes ?? existing.releaseNotes ?? '').trim().slice(0, 500),
+        otaUpdateId: existing.otaUpdateId,
+        otaCreatedAt: existing.otaCreatedAt,
+        otaRuntimeVersion: existing.otaRuntimeVersion,
+        updatedAt: new Date().toISOString(),
+        updatedBy: actorEmail,
+      };
+
+      const { db } = initializeFirebase();
+      if (!db) {
+        mockPhleboReleaseDoc = nextDoc;
+      } else {
+        await db.collection(SETTINGS_DOC_PATH).doc(PHLEBO_RELEASE_DOC_ID).set(nextDoc, { merge: false });
+      }
+
+      await recordAuditLog({
+        actorUid: req.user?.uid,
+        actorEmail,
+        actorRole: req.user?.role || UserRole.ADMIN,
+        action: 'UPDATE_PHLEBO_APP_RELEASE',
+        resourceType: 'settings',
+        resourceId: PHLEBO_RELEASE_DOC_ID,
+        summary: `Updated Phlebo App release to v${nextDoc.appVersion} (build ${nextDoc.versionCode})`,
+        details: { appVersion: nextDoc.appVersion, versionCode: nextDoc.versionCode, buildId: nextDoc.buildId },
+        ...getRequestClientMeta(req),
+      });
+
+      const liveOta = await fetchLiveExpoOtaManifest(
+        nextDoc.expoProjectId,
+        nextDoc.appVersion,
+        nextDoc.channel
+      );
+      res.json({
+        success: true,
+        release: {
+          ...nextDoc,
+          otaUpdateId: liveOta?.otaUpdateId || nextDoc.otaUpdateId,
+          otaCreatedAt: liveOta?.otaCreatedAt || nextDoc.otaCreatedAt,
+          otaRuntimeVersion: liveOta?.otaRuntimeVersion || nextDoc.otaRuntimeVersion,
+          otaLiveSynced: Boolean(liveOta?.otaUpdateId),
+        },
+      });
+    } catch (err) {
+      next(err);
+    }
+  }
+);

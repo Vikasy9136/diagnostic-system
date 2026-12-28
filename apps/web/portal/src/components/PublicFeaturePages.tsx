@@ -1,4 +1,5 @@
 import { ROLE_LABELS, UserRole } from '@diagnostic/shared';
+import { PhleboDownloadCard } from './PhleboDownloadCard';
 import { PublicSiteLayout } from './PublicSiteLayout';
 
 export const WEB_ROLE_CARDS: {
@@ -161,6 +162,8 @@ export function PartnerPortalsPage({
             Mobile App Exclusive
           </span>
         </div>
+
+        {focusPhlebo && <PhleboDownloadCard compact />}
 
         <div className="role-portal-grid">
           {WEB_ROLE_CARDS.map((card) => {

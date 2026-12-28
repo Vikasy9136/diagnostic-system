@@ -16,6 +16,7 @@ import {
   StatusDonutCard,
 } from '../../components/shared';
 import { type ExecutiveSummaryData } from '../../services/orgApiService';
+import { PhleboDownloadCard } from '../../components/PhleboDownloadCard';
 import { type AdminDeptView, type AdminMetrics, type AdminTab } from './adminTypes';
 
 export interface AdminOverviewTabProps {
@@ -115,6 +116,8 @@ export function AdminOverviewTab({
           </div>
         </div>
       </section>
+
+      <PhleboDownloadCard canEdit />
 
       <section className="analytics-3-row">
         <BookingsTrendCard
