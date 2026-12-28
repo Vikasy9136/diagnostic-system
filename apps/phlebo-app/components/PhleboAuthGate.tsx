@@ -178,6 +178,7 @@ export function PhleboAuthGate({ onShowAlert, onAuthenticated }: PhleboAuthGateP
   const [authSubmitting, setAuthSubmitting] = useState(false);
   const [inlineError, setInlineError] = useState<string | null>(null);
   const [inlineSuccess, setInlineSuccess] = useState<string | null>(null);
+  const [developedBy, setDevelopedBy] = useState('Vikas Yadav');
 
   const [roleMismatch, setRoleMismatch] = useState<{
     email: string;
@@ -540,6 +541,25 @@ export function PhleboAuthGate({ onShowAlert, onAuthenticated }: PhleboAuthGateP
 
     return () => unsubscribe();
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    fetch(`${API_BASE_URL}/branding/phlebo-app-release`, {
+      method: 'GET',
+      headers: { Accept: 'application/json' },
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json: { success?: boolean; release?: { developedBy?: string } } | null) => {
+        const name = json?.release?.developedBy?.trim();
+        if (active && name) {
+          setDevelopedBy(name);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
   }, []);
 
   useEffect(() => {
@@ -1829,6 +1849,9 @@ export function PhleboAuthGate({ onShowAlert, onAuthenticated }: PhleboAuthGateP
 
         <Text style={styles.footerRoleNote}>
           {LABSETU_THEME.brand.name} • {ROLE_LABELS[REQUIRED_ROLE]} Portal
+        </Text>
+        <Text style={[styles.footerRoleNote, { marginTop: 4, fontFamily: BRAND_FONTS.semiBold, color: BRAND_COLORS.tealPrimary }]}>
+          Developed by {developedBy}
         </Text>
       </KeyboardAwareScrollView>
     </View>

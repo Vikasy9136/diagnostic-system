@@ -166,10 +166,6 @@ export function PhleboDownloadCard({ canEdit = false, compact = false }: PhleboD
               <span style={{ color: '#64748B' }}>
                 Package: <code>{release.packageName}</code>
               </span>
-              {' • '}
-              <span style={{ color: '#0F766E', fontWeight: 700 }}>
-                Developed by {release.developedBy || 'Vikas Yadav'}
-              </span>
             </p>
             <p style={{ margin: '6px 0 0', fontSize: '0.77rem', color: '#92400E', lineHeight: 1.45 }}>
               <strong>Android Install Note:</strong> Because this direct EAS APK is outside Google Play Store,

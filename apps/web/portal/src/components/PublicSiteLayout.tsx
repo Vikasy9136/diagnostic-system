@@ -1,6 +1,7 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { LABSETU_THEME, UserRole } from '@diagnostic/shared';
 import { LabSetuLogo } from '@diagnostic/shared/web/LabSetuLogo';
+import { fetchPhleboAppRelease } from '../services/phleboReleaseService';
 
 export interface PublicSiteLayoutProps {
   activePath: string;
@@ -16,8 +17,19 @@ export function PublicSiteLayout({
   const [portalsDropdownOpen, setPortalsDropdownOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [mobilePortalsOpen, setMobilePortalsOpen] = useState(false);
+  const [developedBy, setDevelopedBy] = useState('Vikas Yadav');
   const closeTimerRef = useRef<number | null>(null);
   const dropdownRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    fetchPhleboAppRelease()
+      .then((rel) => {
+        if (rel?.developedBy?.trim()) {
+          setDevelopedBy(rel.developedBy.trim());
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   const handleSpaLink = (
     e: React.MouseEvent<HTMLAnchorElement>,
@@ -370,6 +382,9 @@ export function PublicSiteLayout({
           </div>
           <div>
             © {new Date().getFullYear()} {LABSETU_THEME.brand.name} Diagnostics Network • Connected Sample Pickup &amp; Lab Reporting • All Rights Reserved
+          </div>
+          <div style={{ marginTop: '4px', fontWeight: 700, color: '#0F766E', fontSize: '0.82rem' }}>
+            Developed by {developedBy}
           </div>
         </div>
       </footer>
