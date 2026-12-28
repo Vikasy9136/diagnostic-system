@@ -10,6 +10,7 @@ export interface PhleboAppReleaseInfo {
   aabUrl?: string;
   channel: string;
   expoProjectId: string;
+  developedBy?: string;
   releaseNotes?: string;
   otaUpdateId?: string;
   otaCreatedAt?: string;
@@ -29,6 +30,7 @@ export const FALLBACK_PHLEBO_RELEASE: PhleboAppReleaseInfo = {
   aabUrl: 'https://expo.dev/artifacts/eas/PGxmoJtoL_lbKv486wcNyhoIVd5WsNjtk9py2jKuU_E.aab',
   channel: 'production',
   expoProjectId: 'e5bd37ce-6506-43ec-8199-3ca004bc234a',
+  developedBy: 'Vikas Yadav',
   releaseNotes: 'Includes Wallet & Payouts, Barcode Scan, Handover OTP, and live OTA updates.',
   otaUpdateId: '01a2bb76-9f4a-72b1-b8b5-4710b0597575',
   otaCreatedAt: '2026-12-28T07:04:03.146Z',
@@ -59,7 +61,7 @@ export async function updatePhleboAppRelease(
   payload: Partial<
     Pick<
       PhleboAppReleaseInfo,
-      'appName' | 'appVersion' | 'versionCode' | 'buildId' | 'apkUrl' | 'aabUrl' | 'channel' | 'releaseNotes'
+      'appName' | 'appVersion' | 'versionCode' | 'buildId' | 'apkUrl' | 'aabUrl' | 'channel' | 'developedBy' | 'releaseNotes'
     >
   >
 ): Promise<PhleboAppReleaseInfo> {

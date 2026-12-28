@@ -116,8 +116,9 @@ export function PartnerPortalsPage({
         <div className="landing-section-head">
           <h2>{focusPhlebo ? 'Field Phlebotomist Mobile App' : 'Choose Your Workspace Portal'}</h2>
           <p>
-            Every account is added by our Platform Admin and opens only its
-            matching dashboard. Signing into another role portal is automatically blocked.
+            {focusPhlebo
+              ? 'Download the official LabSetu Partner Android app for field phlebotomists. Accounts are provisioned by Platform Admin and sign in exclusively on mobile.'
+              : 'Every account is added by our Platform Admin and opens only its matching dashboard. Signing into another role portal is automatically blocked.'}
           </p>
         </div>
 
@@ -163,47 +164,97 @@ export function PartnerPortalsPage({
           </span>
         </div>
 
-        {focusPhlebo && <PhleboDownloadCard compact />}
+        {focusPhlebo ? (
+          <>
+            <PhleboDownloadCard />
 
-        <div className="role-portal-grid">
-          {WEB_ROLE_CARDS.map((card) => {
-            const loginHref = `/login?role=${card.role}`;
-            return (
-              <div key={card.role} className="role-portal-card">
-                <div
-                  className="role-portal-badge"
-                  style={{ background: card.accentBg, color: card.accentColor }}
-                >
-                  {card.icon}
-                </div>
-                <div>
-                  <h3 style={{ fontSize: '1.08rem', fontWeight: 800, color: '#0F172A' }}>
-                    {ROLE_LABELS[card.role]}
+            <div className="role-portal-grid" style={{ marginTop: '12px' }}>
+              {[
+                {
+                  icon: '📍',
+                  title: 'Live Pickup Dispatch & GPS',
+                  desc: 'Accept nearby collection requests, view route distance, and navigate to partner collection centers.',
+                },
+                {
+                  icon: '📷',
+                  title: 'Barcode Scan & Sample Proof',
+                  desc: 'Scan tube barcodes with native camera verification, record 2°C–8°C cold-box temperature, and complete Handover OTP.',
+                },
+                {
+                  icon: '💰',
+                  title: 'Wallet, Payouts & Banking',
+                  desc: 'Track trip earnings in real time, manage verified Bank Account / UPI ID, and submit withdrawal requests.',
+                },
+              ].map((item) => (
+                <div key={item.title} className="role-portal-card">
+                  <div
+                    className="role-portal-badge"
+                    style={{ background: '#F0FDFA', color: '#0F766E' }}
+                  >
+                    {item.icon}
+                  </div>
+                  <h3 style={{ fontSize: '1.05rem', fontWeight: 800, color: '#0F172A' }}>
+                    {item.title}
                   </h3>
-                  <p style={{ fontSize: '0.84rem', color: '#64748B', marginTop: '6px', lineHeight: 1.5 }}>
-                    {card.summary}
+                  <p style={{ fontSize: '0.84rem', color: '#64748B', lineHeight: 1.55 }}>
+                    {item.desc}
                   </p>
                 </div>
-                <ul style={{ listStyle: 'none', display: 'flex', flexDirection: 'column', gap: '8px', flex: 1 }}>
-                  {card.features.map((feat) => (
-                    <li key={feat} style={{ fontSize: '0.8rem', color: '#334155', display: 'flex', gap: '8px', alignItems: 'flex-start' }}>
-                      <span style={{ color: '#0D9488', fontWeight: 800 }}>✓</span>
-                      <span>{feat}</span>
-                    </li>
-                  ))}
-                </ul>
-                <a
-                  href={loginHref}
-                  className="btn-primary btn-full"
-                  style={{ textDecoration: 'none', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
-                  onClick={(e) => link(e, loginHref)}
-                >
-                  Sign In to {ROLE_LABELS[card.role]} →
-                </a>
-              </div>
-            );
-          })}
-        </div>
+              ))}
+            </div>
+
+            <div style={{ marginTop: '24px' }}>
+              <a
+                href="/partner-portals"
+                className="btn-secondary"
+                style={{ textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+                onClick={(e) => link(e, '/partner-portals')}
+              >
+                ← View All Web Partner Portals
+              </a>
+            </div>
+          </>
+        ) : (
+          <div className="role-portal-grid">
+            {WEB_ROLE_CARDS.map((card) => {
+              const loginHref = `/login?role=${card.role}`;
+              return (
+                <div key={card.role} className="role-portal-card">
+                  <div
+                    className="role-portal-badge"
+                    style={{ background: card.accentBg, color: card.accentColor }}
+                  >
+                    {card.icon}
+                  </div>
+                  <div>
+                    <h3 style={{ fontSize: '1.08rem', fontWeight: 800, color: '#0F172A' }}>
+                      {ROLE_LABELS[card.role]}
+                    </h3>
+                    <p style={{ fontSize: '0.84rem', color: '#64748B', marginTop: '6px', lineHeight: 1.5 }}>
+                      {card.summary}
+                    </p>
+                  </div>
+                  <ul style={{ listStyle: 'none', display: 'flex', flexDirection: 'column', gap: '8px', flex: 1 }}>
+                    {card.features.map((feat) => (
+                      <li key={feat} style={{ fontSize: '0.8rem', color: '#334155', display: 'flex', gap: '8px', alignItems: 'flex-start' }}>
+                        <span style={{ color: '#0D9488', fontWeight: 800 }}>✓</span>
+                        <span>{feat}</span>
+                      </li>
+                    ))}
+                  </ul>
+                  <a
+                    href={loginHref}
+                    className="btn-primary btn-full"
+                    style={{ textDecoration: 'none', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
+                    onClick={(e) => link(e, loginHref)}
+                  >
+                    Sign In to {ROLE_LABELS[card.role]} →
+                  </a>
+                </div>
+              );
+            })}
+          </div>
+        )}
       </section>
     </PublicSiteLayout>
   );

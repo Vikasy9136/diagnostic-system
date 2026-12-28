@@ -258,6 +258,7 @@ export interface PhleboAppReleaseConfig {
   aabUrl?: string;
   channel: string;
   expoProjectId: string;
+  developedBy?: string;
   releaseNotes?: string;
   otaUpdateId?: string;
   otaCreatedAt?: string;
@@ -280,6 +281,7 @@ const DEFAULT_PHLEBO_RELEASE: PhleboAppReleaseConfig = {
   aabUrl: 'https://expo.dev/artifacts/eas/PGxmoJtoL_lbKv486wcNyhoIVd5WsNjtk9py2jKuU_E.aab',
   channel: 'production',
   expoProjectId: DEFAULT_EXPO_PROJECT_ID,
+  developedBy: 'Vikas Yadav',
   releaseNotes:
     'Includes Wallet & Payouts, Barcode Scan, Handover OTP, and live OTA updates.',
   otaUpdateId: '01a2bb76-9f4a-72b1-b8b5-4710b0597575',
@@ -410,6 +412,7 @@ brandingRouter.put(
         aabUrl: aabUrl || undefined,
         channel: String(body.channel || existing.channel || 'production').trim().slice(0, 40),
         expoProjectId: String(body.expoProjectId || existing.expoProjectId || DEFAULT_EXPO_PROJECT_ID).trim(),
+        developedBy: String(body.developedBy ?? existing.developedBy ?? 'Vikas Yadav').trim().slice(0, 80),
         releaseNotes: String(body.releaseNotes ?? existing.releaseNotes ?? '').trim().slice(0, 500),
         otaUpdateId: existing.otaUpdateId,
         otaCreatedAt: existing.otaCreatedAt,

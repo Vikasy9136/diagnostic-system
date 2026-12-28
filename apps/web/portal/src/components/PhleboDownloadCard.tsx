@@ -25,6 +25,7 @@ export function PhleboDownloadCard({ canEdit = false, compact = false }: PhleboD
   const [formVersion, setFormVersion] = useState(FALLBACK_PHLEBO_RELEASE.appVersion);
   const [formVersionCode, setFormVersionCode] = useState(String(FALLBACK_PHLEBO_RELEASE.versionCode));
   const [formBuildId, setFormBuildId] = useState(FALLBACK_PHLEBO_RELEASE.buildId);
+  const [formDevelopedBy, setFormDevelopedBy] = useState(FALLBACK_PHLEBO_RELEASE.developedBy || 'Vikas Yadav');
   const [formNotes, setFormNotes] = useState(FALLBACK_PHLEBO_RELEASE.releaseNotes || '');
 
   async function loadRelease() {
@@ -37,6 +38,7 @@ export function PhleboDownloadCard({ canEdit = false, compact = false }: PhleboD
       setFormVersion(data.appVersion);
       setFormVersionCode(String(data.versionCode));
       setFormBuildId(data.buildId);
+      setFormDevelopedBy(data.developedBy || 'Vikas Yadav');
       setFormNotes(data.releaseNotes || '');
     } finally {
       setLoading(false);
@@ -69,6 +71,7 @@ export function PhleboDownloadCard({ canEdit = false, compact = false }: PhleboD
         appVersion: formVersion.trim(),
         versionCode: Number(formVersionCode) || release.versionCode,
         buildId: formBuildId.trim(),
+        developedBy: formDevelopedBy.trim() || 'Vikas Yadav',
         releaseNotes: formNotes.trim(),
       });
       setRelease(updated);
@@ -162,6 +165,10 @@ export function PhleboDownloadCard({ canEdit = false, compact = false }: PhleboD
               {release.releaseNotes || 'Official LabSetu Partner Android app for field phlebotomists.'}{' '}
               <span style={{ color: '#64748B' }}>
                 Package: <code>{release.packageName}</code>
+              </span>
+              {' • '}
+              <span style={{ color: '#0F766E', fontWeight: 700 }}>
+                Developed by {release.developedBy || 'Vikas Yadav'}
               </span>
             </p>
             <p style={{ margin: '6px 0 0', fontSize: '0.77rem', color: '#92400E', lineHeight: 1.45 }}>
@@ -282,6 +289,16 @@ export function PhleboDownloadCard({ canEdit = false, compact = false }: PhleboD
               type="text"
               value={formBuildId}
               onChange={(e) => setFormBuildId(e.target.value)}
+              style={{ padding: '8px 10px', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '0.84rem' }}
+            />
+          </label>
+          <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '0.78rem', fontWeight: 600, color: '#334155' }}>
+            Developed By
+            <input
+              type="text"
+              value={formDevelopedBy}
+              onChange={(e) => setFormDevelopedBy(e.target.value)}
+              placeholder="Vikas Yadav"
               style={{ padding: '8px 10px', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '0.84rem' }}
             />
           </label>
